@@ -16,13 +16,7 @@ export default defineConfig({
 
     include: ['**/*.{test,spec}.{ts,tsx}'],
 
-    exclude: [
-      'node_modules',
-      '.next',
-      'out',
-      'build',
-      'dist',
-    ],
+    exclude: ['node_modules', '.next', 'out', 'build', 'dist'],
 
     clearMocks: true,
     restoreMocks: true,

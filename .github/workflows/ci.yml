@@ -12,6 +12,8 @@ on:
       - main
       - develop
       - dev
+      - staging
+      - prod
 
 permissions:
   contents: read
