@@ -11,12 +11,17 @@ export const POST = async (request: NextRequest) => {
         { status: 500 },
       );
     }
+    const incomingUserAgent =
+      request.headers.get('user-agent') ??
+      (typeof body?.clientUserAgent === 'string' ? body.clientUserAgent : '') ??
+      '';
 
     const res = await fetch(`${baseUrl}/v1/auth/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...(incomingUserAgent ? { 'User-Agent': incomingUserAgent } : {}),
       },
       body: JSON.stringify(body),
     });
