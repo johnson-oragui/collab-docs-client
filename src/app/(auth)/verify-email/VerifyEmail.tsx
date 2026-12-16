@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   XCircle,
   Loader2,
   ArrowRight,
   RefreshCw,
+  MailCheck,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -31,6 +32,23 @@ export default function VerifyEmail() {
   );
   const [attempt, setAttempt] = useState(0);
 
+  const [isExpiredToken, setIsExpiredToken] = useState(false);
+  const [isRequestingNewToken, setIsRequestingNewToken] = useState(false);
+  const [newTokenRequested, setNewTokenRequested] = useState(false);
+
+  const newTokenControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (
+        newTokenControllerRef.current &&
+        !newTokenControllerRef.current.signal.aborted
+      ) {
+        newTokenControllerRef.current.abort();
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (!token) {
       return;
@@ -53,18 +71,24 @@ export default function VerifyEmail() {
         const data = (await res.json()) as IVerifyEmailResponse;
 
         if (!res.ok || !data.success) {
-          if (data.message.startsWith('Expired verification token.')) {
-            // display button for requesting for new token
-            // should send request to /api/v1/auth/verify-email-new-token
-            // must include the expired token
-            // after a successful request must prompt user to repeat verification steps
+          const responseMsg = data.message || 'Email verification failed.';
+          if (responseMsg.startsWith('Expired verification token.')) {
+            if (!isCancelled) {
+              setIsExpiredToken(true);
+              setNewTokenRequested(false);
+              setStatus('error');
+              setMessage(responseMsg);
+              toast.error(responseMsg);
+            }
+            return;
           }
-          throw new Error(data.message || 'Email verification failed.');
+          throw new Error(responseMsg);
         }
 
         if (isCancelled) return;
 
         const successMsg = data.message || 'Email verified successfully.';
+        setIsExpiredToken(false);
         setStatus('success');
         setMessage(successMsg);
         toast.success(successMsg);
@@ -82,6 +106,7 @@ export default function VerifyEmail() {
           error instanceof Error
             ? error.message
             : 'Unable to verify email address.';
+        setIsExpiredToken(false);
         setStatus('error');
         setMessage(errMsg);
         toast.error(errMsg);
@@ -98,9 +123,72 @@ export default function VerifyEmail() {
 
   const handleRetry = () => {
     if (!token) return;
+    setIsExpiredToken(false);
+    setNewTokenRequested(false);
     setStatus('verifying');
     setMessage('Verifying your email address...');
     setAttempt((prev) => prev + 1);
+  };
+
+  const handleRequestNewToken = async () => {
+    if (!token || isRequestingNewToken) return;
+
+    if (
+      newTokenControllerRef.current &&
+      !newTokenControllerRef.current.signal.aborted
+    ) {
+      newTokenControllerRef.current.abort();
+    }
+
+    const controller = new AbortController();
+    newTokenControllerRef.current = controller;
+    setIsRequestingNewToken(true);
+
+    try {
+      const res = await fetch(proxyRouteEnum.VerificationEmailResend, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+        }),
+        signal: controller.signal,
+      });
+
+      const data = (await res.json()) as IVerifyEmailResponse;
+      if (controller.signal.aborted) return;
+
+      if (!res.ok || !data.success) {
+        throw new Error(
+          data.message || 'Failed to request a new verification token.',
+        );
+      }
+
+      const promptMsg =
+        data.message ||
+        'A new verification link has been sent. Please check your inbox and repeat the verification steps.';
+      setNewTokenRequested(true);
+      setMessage(promptMsg);
+      toast.success(promptMsg);
+    } catch (error) {
+      if (
+        controller.signal.aborted ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
+        return;
+      }
+
+      const errMsg =
+        error instanceof Error
+          ? error.message
+          : 'Unable to request a new verification token.';
+      setMessage(errMsg);
+      toast.error(errMsg);
+    } finally {
+      if (newTokenControllerRef.current === controller) {
+        newTokenControllerRef.current = null;
+      }
+      setIsRequestingNewToken(false);
+    }
   };
 
   return (
@@ -110,13 +198,15 @@ export default function VerifyEmail() {
           <Loader2 size={32} className="animate-spin" />
         )}
         {status === 'success' && <CheckCircle2 size={32} />}
-        {status === 'error' && <XCircle size={32} />}
+        {status === 'error' &&
+          (newTokenRequested ? <MailCheck size={32} /> : <XCircle size={32} />)}
       </div>
 
       <h1 className="text-3xl font-black text-slate-900 dark:text-white">
         {status === 'verifying' && 'Verifying Email'}
         {status === 'success' && 'Email Verified'}
-        {status === 'error' && 'Verification Failed'}
+        {status === 'error' &&
+          (newTokenRequested ? 'New Link Sent' : 'Verification Failed')}
       </h1>
 
       <p className="text-slate-500 dark:text-slate-400 mt-3 text-sm leading-relaxed">
@@ -146,7 +236,33 @@ export default function VerifyEmail() {
 
       {status === 'error' && (
         <div className="mt-8 space-y-3">
-          {token && (
+          {newTokenRequested && (
+            <div
+              role="status"
+              className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-4 py-3.5 text-xs text-emerald-700 dark:text-emerald-300 text-left leading-relaxed"
+            >
+              A fresh verification link has been sent. Open the latest email and
+              repeat the verification steps from that link.
+            </div>
+          )}
+
+          {isExpiredToken && token && !newTokenRequested && (
+            <button
+              type="button"
+              disabled={isRequestingNewToken}
+              onClick={handleRequestNewToken}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold py-4 rounded-2xl transition-all shadow-xl shadow-indigo-600/20 flex items-center justify-center gap-2 text-sm"
+            >
+              {isRequestingNewToken ? (
+                <Loader2 size={18} className="animate-spin" />
+              ) : (
+                <RefreshCw size={18} />
+              )}
+              Request New Token
+            </button>
+          )}
+
+          {token && !isExpiredToken && (
             <button
               type="button"
               onClick={handleRetry}
