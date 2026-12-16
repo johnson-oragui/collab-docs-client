@@ -18,7 +18,7 @@ const EMPTY_RESULTS = {
 
 export function useSearch(query: string) {
   const [results, setResults] = useState(EMPTY_RESULTS);
-  const [isSearching, setIsSearching] = useState(false);
+  // const [isSearching, setIsSearching] = useState(false);
   const [searchedQuery, setSearchedQuery] = useState('');
 
   useEffect(() => {
