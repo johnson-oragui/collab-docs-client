@@ -14,7 +14,7 @@ export default function AuthenticationLayout({
   return (
     <>
       <Header />
-      <div className="w-full   mx-auto  md:p-8 bg-white dark:bg-slate-900   border border-slate-200 dark:border-slate-800 ">
+      <div className="w-full mx-auto md:p-8 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 ">
         {children}
       </div>
 
