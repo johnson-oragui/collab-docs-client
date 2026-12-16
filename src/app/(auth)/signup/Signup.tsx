@@ -125,7 +125,7 @@ export default function Signup() {
         throw new Error(data.message || 'Signup failed. Please try again.');
       }
 
-      router.push(unProtectedRouteEnum.Signin);
+      router.push(unProtectedRouteEnum.VerifyEmail);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Something went wrong.';

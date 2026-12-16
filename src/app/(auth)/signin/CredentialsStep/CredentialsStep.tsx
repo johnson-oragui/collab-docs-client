@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { ICredentialsStepProps } from './types';
+import { unProtectedRouteEnum } from '@/lib/enums';
 
 export function CredentialsStep({
   formData,
@@ -56,7 +57,7 @@ export function CredentialsStep({
             Password
           </label>
           <Link
-            href="/auth/forgot-password"
+            href={unProtectedRouteEnum.ForgotPassword}
             className="text-xs text-slate-500 hover:text-indigo-600 transition-colors"
           >
             Forgot password?
