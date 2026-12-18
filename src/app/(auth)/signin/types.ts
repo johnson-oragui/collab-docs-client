@@ -16,17 +16,19 @@ export interface ILoginSelectionData {
   organisations: ILoginOrganisationOption[];
 }
 
+export interface ILoginUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+}
+
 export interface ILoginSuccessData {
   requiresOrganisationSelection: false;
   accessToken: string;
   tokenType: string;
   expiresAt: string;
-  user: {
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-  };
+  user: ILoginUser;
   organisationId: string;
   organisationName: string;
   organisationRole: string;
