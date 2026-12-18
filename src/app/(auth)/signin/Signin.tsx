@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { LogIn, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ILoginOrganisationOption,
   ILoginPayload,
@@ -20,7 +19,6 @@ import { setSession } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
 
 export default function Signin() {
-  const router = useRouter();
   const dispatch = useAppDispatch();
 
   const [formData, setFormData] = useState({

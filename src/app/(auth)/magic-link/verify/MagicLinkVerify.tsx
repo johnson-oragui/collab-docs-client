@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -50,33 +50,32 @@ export default function MagicLinkVerify() {
 
   const { redirectAfterSignin } = usePostSigninRedirect();
 
-  const finalizeSignin = async (data: ILoginSuccessData) => {
-    dispatch(
-      setSession({
-        expiresAt: data.expiresAt,
-        organisationId: data.organisationId,
-        organisationName: data.organisationName,
-        organisationRole: data.organisationRole,
-        user: data.user,
-      }),
-    );
+  const finalizeSessionAndRedirect = useCallback(
+    (data: ILoginSuccessData) => {
+      const successMsg = 'Signed in successfully.';
+      setStage('success');
+      setMessage(successMsg);
 
-    toast.success('Signin success');
+      window.setTimeout(() => {
+        if (isMountedRef.current) {
+          dispatch(
+            setSession({
+              expiresAt: data.expiresAt,
+              organisationId: data.organisationId,
+              organisationName: data.organisationName,
+              organisationRole: data.organisationRole,
+              user: data.user,
+            }),
+          );
 
-    redirectAfterSignin();
-  };
+          toast.success('Signin success');
 
-  const finalizeSessionAndRedirect = (data: ILoginSuccessData) => {
-    const successMsg = 'Signed in successfully.';
-    setStage('success');
-    setMessage(successMsg);
-
-    window.setTimeout(() => {
-      if (isMountedRef.current) {
-        finalizeSignin(data);
-      }
-    }, 900);
-  };
+          redirectAfterSignin();
+        }
+      }, 900);
+    },
+    [dispatch, redirectAfterSignin],
+  );
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -175,7 +174,7 @@ export default function MagicLinkVerify() {
     return () => {
       controller.abort();
     };
-  }, [token, authFlow, attempt]);
+  }, [token, authFlow, attempt, finalizeSessionAndRedirect]);
 
   const handleOrganizationConfirm = async (
     e: React.ChangeEvent<HTMLFormElement>,
