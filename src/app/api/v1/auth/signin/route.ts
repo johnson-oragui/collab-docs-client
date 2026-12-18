@@ -53,12 +53,14 @@ export const POST = async (request: NextRequest) => {
       };
     }
 
-    const response = NextResponse.json(data, { status: res.status });
+    const headers = new Headers();
 
     const setCookies = res.headers.getSetCookie?.() ?? [];
     for (const cookie of setCookies) {
-      response.headers.append('Set-Cookie', cookie);
+      headers.append('Set-Cookie', cookie);
     }
+
+    const response = NextResponse.json(data, { status: res.status, headers });
 
     return response;
   } catch (error) {

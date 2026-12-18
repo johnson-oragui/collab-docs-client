@@ -3,23 +3,23 @@
 import { useState } from 'react';
 import { LogIn, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ILoginOrganisationOption,
   ILoginPayload,
   ILoginResponse,
+  ILoginSuccessData,
 } from './types';
 import { OrganizationSelectStep } from './OrganizationSelectStep/OrganizationSelectStep';
 import { CredentialsStep } from './CredentialsStep/CredentialsStep';
 import { ISigninFormState } from './CredentialsStep/types';
-import {
-  protectedRouteEnum,
-  proxyRouteEnum,
-  unProtectedRouteEnum,
-} from '@/lib/enums';
+import { proxyRouteEnum, unProtectedRouteEnum } from '@/lib/enums';
+import { usePostSigninRedirect } from '@/hooks/usePostSigninRedirect';
+import { useAppDispatch } from '@/store/hooks';
+import { setSession } from '@/store/slices/authSlice';
+import toast from 'react-hot-toast';
 
 export default function Signin() {
-  const router = useRouter();
+  const dispatch = useAppDispatch();
 
   const [formData, setFormData] = useState({
     email: '',
@@ -37,6 +37,24 @@ export default function Signin() {
     useState<string>('');
 
   const requiresOrgStep = organisations.length > 0;
+
+  const { redirectAfterSignin } = usePostSigninRedirect();
+
+  const finalizeSignin = async (data: ILoginSuccessData) => {
+    dispatch(
+      setSession({
+        expiresAt: data.expiresAt,
+        organisationId: data.organisationId,
+        organisationName: data.organisationName,
+        organisationRole: data.organisationRole,
+        user: data.user,
+      }),
+    );
+
+    toast.success('Signin success');
+
+    redirectAfterSignin();
+  };
 
   const submitCredentials = async (organisationId?: string) => {
     setErrorMessage(null);
@@ -69,8 +87,7 @@ export default function Signin() {
         return;
       }
 
-      router.push(protectedRouteEnum.Dashboard);
-      router.refresh();
+      await finalizeSignin(data.data);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Unable to sign in.';

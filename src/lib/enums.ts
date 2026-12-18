@@ -1,5 +1,6 @@
 export const protectedRouteEnum = {
   Dashboard: '/dashboard',
+  Settings: '/settings',
 } as const;
 
 export const unProtectedRouteEnum = {
@@ -11,6 +12,8 @@ export const unProtectedRouteEnum = {
   VerifyEmail: '/verify-email',
   PasswordReset: '/reset-password',
   ForgotPassword: '/forgot-password',
+  MagicLink: '/magic-link',
+  MagicLinkVerify: '/magic-link-verify',
 } as const;
 
 export const proxyRouteEnum = {
@@ -20,4 +23,6 @@ export const proxyRouteEnum = {
   VerificationEmailResend: '/api/v1/auth/verify-email-new-token',
   PasswordReset: '/api/v1/auth/password-reset',
   ForgotPassword: '/api/v1/auth/password-forgot',
+  MagicLink: '/api/v1/auth/magic-link',
+  MagicLinkVerify: '/api/v1/auth/magic-link-verify',
 } as const;

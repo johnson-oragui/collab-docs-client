@@ -29,7 +29,7 @@ export function CredentialsStep({
             Email Address
           </label>
           <Link
-            href="/magic-link"
+            href={unProtectedRouteEnum.MagicLink}
             className="text-xs text-indigo-600 font-bold hover:underline"
           >
             Magic link login?
