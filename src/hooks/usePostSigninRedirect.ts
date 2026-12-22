@@ -1,14 +1,12 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { protectedRouteEnum } from '@/lib/enums';
 import { resolveSafeRedirectTarget } from '@/lib/auth-redirect';
 
-export function usePostSigninRedirect() {
+export function usePostSigninRedirect(rawNext?: string) {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
-  const rawNext = searchParams.get('next');
   const redirectTarget = resolveSafeRedirectTarget(
     rawNext,
     protectedRouteEnum.Dashboard,
