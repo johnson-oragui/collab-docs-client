@@ -13,18 +13,17 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { SignupValidationItem } from '../signup/ValidationItem/ValidationItem';
-import { IResetPasswordResponse } from './types';
+import { IResetPasswordResponse, TResetPasswordProps } from './types';
 import { proxyRouteEnum, unProtectedRouteEnum } from '@/lib/enums';
 
-export default function ResetPassword() {
+export default function ResetPassword({
+  authFlow,
+  token,
+}: TResetPasswordProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const token = searchParams.get('token')?.trim() ?? '';
-  const authFlow = searchParams.get('auth')?.trim() ?? '';
 
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
