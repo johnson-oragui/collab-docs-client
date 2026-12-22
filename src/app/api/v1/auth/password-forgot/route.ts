@@ -1,9 +1,8 @@
+import { setResponseHeaders } from '@/lib/util/setResponseHeaders';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const POST = async (request: NextRequest) => {
   try {
-    const body = await request.json();
-
     const baseUrl = (process.env.API_URL ?? '').replace(/\/$/, '');
     if (!baseUrl) {
       return NextResponse.json(
@@ -11,18 +10,11 @@ export const POST = async (request: NextRequest) => {
         { status: 500 },
       );
     }
-    const incomingUserAgent =
-      request.headers.get('user-agent') ??
-      (typeof body?.clientUserAgent === 'string' ? body.clientUserAgent : '') ??
-      '';
+    const { body, headers } = await setResponseHeaders(request);
 
     const res = await fetch(`${baseUrl}/v1/auth/password/forgot`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(incomingUserAgent ? { 'User-Agent': incomingUserAgent } : {}),
-      },
+      headers,
       body: JSON.stringify(body),
     });
 

@@ -1,8 +1,8 @@
+import { setResponseHeaders } from '@/lib/util/setResponseHeaders';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const GET = async (request: NextRequest) => {
   try {
-    const body = await request.json();
     const baseUrl = (process.env.API_URL ?? '').replace(/\/$/, '');
     if (!baseUrl) {
       return NextResponse.json(
@@ -10,18 +10,11 @@ export const GET = async (request: NextRequest) => {
         { status: 500 },
       );
     }
-    const incomingUserAgent =
-      request.headers.get('user-agent') ??
-      (typeof body?.clientUserAgent === 'string' ? body.clientUserAgent : '') ??
-      '';
+    const { headers } = await setResponseHeaders(request);
 
     const res = await fetch(`${baseUrl}/v1/users/me`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(incomingUserAgent ? { 'User-Agent': incomingUserAgent } : {}),
-      },
+      headers,
     });
 
     const contentType = res.headers.get('content-type') ?? '';
