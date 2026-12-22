@@ -10,11 +10,10 @@ import {
   Building2,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { useAppDispatch } from '@/store/hooks';
 import { setSession } from '@/store/slices/authSlice';
-import { TVerifyStage } from './types';
+import { IMagicLinkVerifyProps, TVerifyStage } from './types';
 import {
   ILoginOrganisationOption,
   ILoginResponse,
@@ -23,12 +22,11 @@ import {
 import { proxyRouteEnum } from '@/lib/enums';
 import { usePostSigninRedirect } from '@/hooks/usePostSigninRedirect';
 
-export default function MagicLinkVerify() {
-  const searchParams = useSearchParams();
+export default function MagicLinkVerify({
+  authFlow,
+  token,
+}: IMagicLinkVerifyProps) {
   const dispatch = useAppDispatch();
-
-  const token = searchParams.get('token')?.trim() ?? '';
-  const authFlow = searchParams.get('auth')?.trim() ?? '';
 
   const [stage, setStage] = useState<TVerifyStage>(() =>
     token ? 'verifying' : 'error',
@@ -125,6 +123,7 @@ export default function MagicLinkVerify() {
             token,
             // ...(authFlow ? { auth: authFlow } : {}),
           }),
+          credentials: 'include',
           signal: controller.signal,
         });
 
