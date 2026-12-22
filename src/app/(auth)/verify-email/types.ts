@@ -1,3 +1,5 @@
+import { IMagicLinkVerifyProps } from '../magic-link/verify/types';
+
 export interface IVerifyEmailResponse {
   success: boolean;
   message: string;
@@ -5,3 +7,4 @@ export interface IVerifyEmailResponse {
 }
 
 export type TVerificationStatus = 'verifying' | 'success' | 'error';
+export type TVerifyEmailProps = IMagicLinkVerifyProps;
