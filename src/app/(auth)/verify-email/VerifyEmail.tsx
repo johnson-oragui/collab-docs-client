@@ -10,17 +10,17 @@ import {
   MailCheck,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { IVerifyEmailResponse, TVerificationStatus } from './types';
+import {
+  IVerifyEmailResponse,
+  TVerificationStatus,
+  TVerifyEmailProps,
+} from './types';
 import { proxyRouteEnum, unProtectedRouteEnum } from '@/lib/enums';
 
-export default function VerifyEmail() {
+export default function VerifyEmail({ authFlow, token }: TVerifyEmailProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const token = searchParams.get('token')?.trim() ?? '';
-  const authFlow = searchParams.get('auth')?.trim() ?? '';
 
   const [status, setStatus] = useState<TVerificationStatus>(() =>
     token ? 'verifying' : 'error',

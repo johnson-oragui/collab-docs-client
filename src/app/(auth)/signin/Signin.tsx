@@ -18,7 +18,7 @@ import { useAppDispatch } from '@/store/hooks';
 import { setSession } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
 
-export default function Signin() {
+export default function Signin({ rawNext }: { rawNext?: string }) {
   const dispatch = useAppDispatch();
 
   const [formData, setFormData] = useState({
@@ -38,7 +38,7 @@ export default function Signin() {
 
   const requiresOrgStep = organisations.length > 0;
 
-  const { redirectAfterSignin } = usePostSigninRedirect();
+  const { redirectAfterSignin } = usePostSigninRedirect(rawNext);
 
   const finalizeSignin = async (data: ILoginSuccessData) => {
     dispatch(
