@@ -7,6 +7,7 @@ const AUTH_REDIRECT_PATHS: string[] = [
   unProtectedRouteEnum.Signin,
   unProtectedRouteEnum.Signup,
 ];
+const UNPROTECTED_PATHS = Object.values(unProtectedRouteEnum) as string[];
 
 function matchesPath(pathname: string, routes: string[]): boolean {
   return routes.some(
@@ -72,6 +73,11 @@ export default function proxy(request: NextRequest) {
     const signinUrl = new URL(unProtectedRouteEnum.Signin, request.url);
     signinUrl.searchParams.set('next', `${pathname}${search}`);
     return NextResponse.redirect(signinUrl);
+  }
+
+  if (UNPROTECTED_PATHS.includes(pathname) && (accessUsable || refreshUsable)) {
+    const dashboardUrl = new URL(protectedRouteEnum.Dashboard, request.url);
+    return NextResponse.redirect(dashboardUrl);
   }
 
   return NextResponse.next();
