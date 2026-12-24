@@ -43,6 +43,8 @@ export function useMembershipNotifications(
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
 
+  const { page, limit, type, unreadOnly, membershipId } = queryInput;
+
   const load = useCallback(async () => {
     abortRef.current?.abort();
 
@@ -56,7 +58,13 @@ export function useMembershipNotifications(
 
     try {
       const result = await fetchMembershipNotifications(
-        queryInput,
+        {
+          page,
+          limit,
+          type,
+          unreadOnly,
+          membershipId,
+        },
         controller.signal,
       );
 
@@ -86,7 +94,7 @@ export function useMembershipNotifications(
         setIsLoading(false);
       }
     }
-  }, [queryInput]);
+  }, [page, limit, type, unreadOnly, membershipId]);
 
   // Fetch notifications when query parameters change.
   useEffect(() => {
