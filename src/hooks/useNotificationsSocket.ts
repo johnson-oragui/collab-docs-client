@@ -29,22 +29,24 @@ export function useNotificationsSocket({
 
   const seenOutboxIdsRef = useRef<Set<string>>(new Set());
   const refreshTimerRef = useRef<number | null>(null);
+
   const onDeliveryRef = useRef(onDelivery);
   const onRefreshRef = useRef(onRefresh);
 
-  onDeliveryRef.current = onDelivery;
-  onRefreshRef.current = onRefresh;
+  // Keep callback references synchronized outside render.
+  useEffect(() => {
+    onDeliveryRef.current = onDelivery;
+    onRefreshRef.current = onRefresh;
+  }, [onDelivery, onRefresh]);
 
   useEffect(() => {
-    if (!enabled || !userId) {
-      setIsConnected(false);
-      return;
-    }
+    if (!enabled || !userId) return;
 
     const socket = getNotificationsSocket(userId);
 
     const subscribeActiveMembership = () => {
       if (!membershipId) return;
+
       socket.emit(
         'notifications:subscribe',
         { membershipId },
@@ -73,7 +75,6 @@ export function useNotificationsSocket({
     const handleDelivery = (payload: INotificationDeliveryPayload) => {
       if (!payload) return;
 
-      // Ignore events meant for another membership if user belongs to multiple orgs
       if (
         membershipId &&
         payload.recipientMembershipId &&
@@ -84,10 +85,15 @@ export function useNotificationsSocket({
 
       if (payload.outboxId) {
         if (seenOutboxIdsRef.current.has(payload.outboxId)) return;
+
         seenOutboxIdsRef.current.add(payload.outboxId);
+
         if (seenOutboxIdsRef.current.size > 500) {
           const oldest = seenOutboxIdsRef.current.values().next().value;
-          if (oldest) seenOutboxIdsRef.current.delete(oldest);
+
+          if (oldest) {
+            seenOutboxIdsRef.current.delete(oldest);
+          }
         }
       }
 
@@ -97,10 +103,10 @@ export function useNotificationsSocket({
         icon: '🔔',
       });
 
-      // Coalesce burst deliveries into one GraphQL refresh
       if (refreshTimerRef.current !== null) {
         window.clearTimeout(refreshTimerRef.current);
       }
+
       refreshTimerRef.current = window.setTimeout(() => {
         refreshTimerRef.current = null;
         void onRefreshRef.current?.();
@@ -141,5 +147,7 @@ export function useNotificationsSocket({
     }
   }, [userId]);
 
-  return { isConnected };
+  return {
+    isConnected: enabled && !!userId && isConnected,
+  };
 }

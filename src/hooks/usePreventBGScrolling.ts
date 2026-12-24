@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export const usepreventBGScrolling = (isOpen: boolean) => {
+export const usePreventBGScrolling = (isOpen: boolean) => {
   useEffect(() => {
     if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;

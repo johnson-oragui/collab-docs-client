@@ -4,7 +4,7 @@ import { ForwardRefExoticComponent, RefAttributes } from 'react';
 export interface IMiddleAreaProps {
   navItems: {
     label: string;
-    href: any;
+    href: string;
     icon: ForwardRefExoticComponent<
       Omit<LucideProps, 'ref'> & RefAttributes<SVGSVGElement>
     >;

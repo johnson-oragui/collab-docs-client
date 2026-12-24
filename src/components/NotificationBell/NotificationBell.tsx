@@ -49,13 +49,6 @@ export default function NotificationBell({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // sync internal state when parent provides controlled items
-  useEffect(() => {
-    if (items !== undefined) {
-      setInternalItems(items);
-    }
-  }, [items]);
-
   const notifications = items ?? internalItems;
 
   const unreadCount = useMemo(

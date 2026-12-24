@@ -18,9 +18,8 @@ import {
 } from '@/lib/enums';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { clearSession } from '@/store/slices/authSlice';
-import { usepreventBGScrolling } from '@/hooks/usePreventBGScrolling';
+import { usePreventBGScrolling } from '@/hooks/usePreventBGScrolling';
 import { IDashboardSidebarProps, TOrgRole } from './types';
-import { LoadingOverlay } from '@/components/LoadingOverlay/LoadingOverlay';
 import { setLoadingState } from '@/store/slices/loadingStateSlice';
 import { TopBrandHeadrControlls } from './TopBrandHeadrControlls/TopBrandHeadrControlls';
 import { MiddleArea } from './MiddleArea/MiddleArea';
@@ -67,6 +66,13 @@ export default function DashboardSidebar({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    if (isMobileOpen) {
+      setIsMobileOpen(false);
+    }
+  }
 
   const logoutAbortRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
@@ -92,16 +98,22 @@ export default function DashboardSidebar({
   }, []);
 
   // close mobile drawer when route changes
-  useEffect(() => {
-    setIsMobileOpen(false);
-  }, [pathname]);
+  // useEffect(() => {
+  //   setIsMobileOpen(false);
+  // }, [pathname]);
 
   useEffect(() => {
-    dispatch(setLoadingState({ isOpen: isLoggingOut }));
-  }, [isLoggingOut]);
+    dispatch(
+      setLoadingState({
+        isOpen: isLoggingOut,
+        message: 'Signing you out...',
+        subText: 'Please wait while we end your session safely.',
+      }),
+    );
+  }, [isLoggingOut, dispatch]);
 
   // prevent background scrolling when mobile drawer is open OR while logging out
-  usepreventBGScrolling(isMobileOpen || isLoggingOut);
+  usePreventBGScrolling(isMobileOpen || isLoggingOut);
 
   const navItems = useMemo(() => {
     const base = [
@@ -218,11 +230,6 @@ export default function DashboardSidebar({
 
   return (
     <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex">
-      <LoadingOverlay
-        message="Signing you out..."
-        subText="Please wait while we end your session safely."
-      />
-
       {isMobileOpen && (
         <button
           type="button"

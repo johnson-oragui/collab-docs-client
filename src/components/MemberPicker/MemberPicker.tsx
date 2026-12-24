@@ -47,13 +47,19 @@ export default function MemberPicker({
 
   useEffect(() => {
     if (memberships.length === 0) return;
-    setSelectedCache((prev) => {
-      const next = new Map(prev);
-      for (const m of memberships) {
-        next.set(m.id, m);
-      }
-      return next;
-    });
+    const timer = window.setTimeout(() => {
+      setSelectedCache((prev) => {
+        const next = new Map(prev);
+        for (const m of memberships) {
+          next.set(m.id, m);
+        }
+        return next;
+      });
+    }, 0);
+
+    return () => {
+      clearTimeout(timer);
+    };
   }, [memberships]);
 
   useEffect(() => {

@@ -17,48 +17,41 @@ export function useOrganisationMemberships(
   const [memberships, setMemberships] = useState<
     IGQLOrganisationMembershipModel[]
   >([]);
-  const [debouncedEmail, setDebouncedEmail] = useState<string | undefined>(
-    filter.memberEmail?.trim() || undefined,
-  );
-  const [isDebouncing, setIsDebouncing] = useState(false);
+
+  const rawEmail = filter.memberEmail?.trim() || undefined;
+
+  const [debouncedEmail, setDebouncedEmail] = useState(rawEmail);
+
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
-  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
 
-  const rawEmail = filter.memberEmail;
+  const isDebouncing = rawEmail !== debouncedEmail;
 
+  // Debounce email changes.
   useEffect(() => {
-    const normalized = rawEmail?.trim() || undefined;
+    if (!isDebouncing) return;
 
-    if (normalized === debouncedEmail) {
-      setIsDebouncing(false);
-      return;
-    }
-
-    setIsDebouncing(true);
     const timer = window.setTimeout(() => {
-      if (!isMountedRef.current) return;
-      setDebouncedEmail(normalized);
-      setIsDebouncing(false);
+      setDebouncedEmail(rawEmail);
     }, emailDebounceMs);
 
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [rawEmail, debouncedEmail, emailDebounceMs]);
+    return () => window.clearTimeout(timer);
+  }, [rawEmail, isDebouncing, emailDebounceMs]);
 
   const load = useCallback(
     async (emailValue: string | undefined) => {
       if (!enabled) return;
 
-      if (abortRef.current && !abortRef.current.signal.aborted) {
-        abortRef.current.abort();
-      }
+      abortRef.current?.abort();
 
       const controller = new AbortController();
       abortRef.current = controller;
+
+      const requestId = ++requestIdRef.current;
+
       setIsLoading(true);
       setError(null);
 
@@ -67,58 +60,53 @@ export function useOrganisationMemberships(
           { ...filter, memberEmail: emailValue },
           controller.signal,
         );
-        if (!isMountedRef.current || controller.signal.aborted) return;
+
+        if (controller.signal.aborted || requestId !== requestIdRef.current) {
+          return;
+        }
+
         setMemberships(result.data);
       } catch (err) {
         if (
-          !isMountedRef.current ||
           controller.signal.aborted ||
+          requestId !== requestIdRef.current ||
           (err instanceof DOMException && err.name === 'AbortError')
         ) {
           return;
         }
+
         setError(
           err instanceof Error ? err.message : 'Failed to load members.',
         );
       } finally {
-        if (abortRef.current === controller) {
+        if (requestId === requestIdRef.current) {
           abortRef.current = null;
-        }
-        if (isMountedRef.current) {
           setIsLoading(false);
         }
       }
     },
-    [
-      enabled,
-      filter.id,
-      filter.limit,
-      filter.memberEmail,
-      filter.page,
-      filter.status,
-      filter.suspendedFrom,
-      filter.suspendedTill,
-      filter.suspendedTo,
-    ],
+    [enabled, filter],
   );
 
+  // Fetch memberships whenever the debounced email or other filters change.
   useEffect(() => {
-    isMountedRef.current = true;
-    void load(debouncedEmail);
+    if (!enabled || isDebouncing) return;
+
+    const timer = window.setTimeout(() => {
+      void load(debouncedEmail);
+    }, 0);
 
     return () => {
-      isMountedRef.current = false;
-      if (abortRef.current && !abortRef.current.signal.aborted) {
-        abortRef.current.abort();
-      }
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
     };
-  }, [load, debouncedEmail]);
+  }, [enabled, isDebouncing, debouncedEmail, load]);
 
   return {
     memberships,
     isLoading: isLoading || isDebouncing,
     isDebouncing,
     error,
-    refresh: load,
+    refresh: () => load(debouncedEmail),
   };
 }

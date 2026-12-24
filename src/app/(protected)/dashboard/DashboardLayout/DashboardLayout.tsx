@@ -6,6 +6,8 @@ import { useEffect } from 'react';
 import { IUserDataResponse } from './types';
 import { setSession } from '@/store/slices/authSlice';
 import { proxyRouteEnum } from '@/lib/enums';
+import { TOrgRole } from '../DashboardSidebar/types';
+import { LoadingOverlay } from '@/components/LoadingOverlay/LoadingOverlay';
 
 export default function DashboardLayout({
   children,
@@ -54,7 +56,8 @@ export default function DashboardLayout({
   }, [user, dispatch, membershipId]);
 
   return (
-    <DashboardSidebar role={organisationRole as any}>
+    <DashboardSidebar role={organisationRole as TOrgRole}>
+      <LoadingOverlay />
       {children}
     </DashboardSidebar>
   );

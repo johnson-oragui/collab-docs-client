@@ -16,6 +16,7 @@ export function mapMembershipNotification(
   item: IGQLMembershipNotification,
 ): INotificationItem {
   const isRead = Boolean(item.isRead ?? item.readAt);
+
   return {
     id: item.id,
     title: item.title || 'Workspace notification',
@@ -36,18 +37,20 @@ export function useMembershipNotifications(
   const [items, setItems] = useState<INotificationItem[]>([]);
   const [meta, setMeta] = useState<IGQLPaginationMeta | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
-  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
 
   const load = useCallback(async () => {
-    if (abortRef.current && !abortRef.current.signal.aborted) {
-      abortRef.current.abort();
-    }
+    abortRef.current?.abort();
 
     const controller = new AbortController();
     abortRef.current = controller;
+
+    const requestId = ++requestIdRef.current;
+
     setIsLoading(true);
     setError(null);
 
@@ -56,14 +59,17 @@ export function useMembershipNotifications(
         queryInput,
         controller.signal,
       );
-      if (!isMountedRef.current || controller.signal.aborted) return;
+
+      if (controller.signal.aborted || requestId !== requestIdRef.current) {
+        return;
+      }
 
       setItems(result.data.map(mapMembershipNotification));
       setMeta(result.meta);
     } catch (err) {
       if (
-        !isMountedRef.current ||
         controller.signal.aborted ||
+        requestId !== requestIdRef.current ||
         (err instanceof DOMException && err.name === 'AbortError')
       ) {
         return;
@@ -71,56 +77,50 @@ export function useMembershipNotifications(
 
       const msg =
         err instanceof Error ? err.message : 'Failed to load notifications.';
+
       setError(msg);
       toast.error(msg);
     } finally {
-      if (abortRef.current === controller) {
+      if (requestId === requestIdRef.current) {
         abortRef.current = null;
-      }
-      if (isMountedRef.current) {
         setIsLoading(false);
       }
     }
-  }, [
-    queryInput.limit,
-    queryInput.membershipId,
-    queryInput.page,
-    queryInput.type,
-    queryInput.unreadOnly,
-  ]);
+  }, [queryInput]);
 
+  // Fetch notifications when query parameters change.
   useEffect(() => {
-    isMountedRef.current = true;
-    void load();
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
 
     return () => {
-      isMountedRef.current = false;
-      if (abortRef.current && !abortRef.current.signal.aborted) {
-        abortRef.current.abort();
-      }
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
     };
   }, [load]);
 
   const markAsReadLocal = useCallback(async (notificationId: string) => {
-    setIsLoading(true);
+    setIsUpdating(true);
+
     try {
       const res = await fetch(
         `/api/v1/organisation-notifications/${encodeURIComponent(notificationId)}/members`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            read: true,
-            // notificationIds: [],
-          }),
+          body: JSON.stringify({ read: true }),
         },
       );
+
       const data = await res.json();
+
       if (!res.ok || data?.success === false) {
         throw new Error(data?.message || 'Failed to update read status.');
       }
 
-      toast.success(data?.message || `Marked 1 notification as read.`);
+      toast.success(data?.message || 'Marked 1 notification as read.');
+
       setItems((prev) =>
         prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n)),
       );
@@ -129,43 +129,49 @@ export function useMembershipNotifications(
         error instanceof Error ? error.message : 'Unable to update status.',
       );
     } finally {
-      setIsLoading(false);
+      setIsUpdating(false);
     }
   }, []);
 
   const markAllAsReadLocal = useCallback(async () => {
     const membershipId = membershipIdOption ?? stateMembershipId;
+
     if (!membershipId) {
       toast.error('No active membership ID found for mark-all-read.');
       return;
     }
 
-    setIsLoading(true);
+    setIsUpdating(true);
+
     try {
       const res = await fetch(
-        `/api/v1/organisation-notifications/memberships/${membershipId}/read-all`,
+        `/api/v1/organisation-notifications/memberships/${encodeURIComponent(membershipId)}/read-all`,
         { method: 'PATCH' },
       );
+
       const data = await res.json();
+
       if (!res.ok || data?.success === false) {
         throw new Error(data?.message || 'Failed to mark all as read.');
       }
 
       toast.success(data?.message || 'All notifications marked as read.');
+
       setItems((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : 'Unable to mark all as read.',
       );
     } finally {
-      setIsLoading(false);
+      setIsUpdating(false);
     }
-  }, []);
+  }, [membershipIdOption, stateMembershipId]);
 
   return {
     items,
     meta,
-    isLoading,
+    isLoading: isLoading || isUpdating,
+    isUpdating,
     error,
     refresh: load,
     markAsReadLocal,
