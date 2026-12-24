@@ -1,27 +1,34 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Building2,
   Clock,
   CreditCard,
   FileText,
-  Menu,
   Shield,
-  Sparkles,
-  UserPlus,
   Users,
-  X,
 } from 'lucide-react';
-import { IDashboardSidebarProps } from './types';
-import { ROLE_BADGE_STYLES } from './constants';
+import toast from 'react-hot-toast';
+import {
+  protectedRouteEnum,
+  proxyRouteEnum,
+  unProtectedRouteEnum,
+} from '@/lib/enums';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { clearSession } from '@/store/slices/authSlice';
 import { usepreventBGScrolling } from '@/hooks/usePreventBGScrolling';
-import Image from 'next/image';
-import { logo } from '@/public/index';
-import { protectedRouteEnum } from '@/lib/enums';
-import { useAppSelector } from '@/store/hooks';
+import { IDashboardSidebarProps, TOrgRole } from './types';
+import { LoadingOverlay } from '@/components/LoadingOverlay/LoadingOverlay';
+import { setLoadingState } from '@/store/slices/loadingStateSlice';
+import { TopBrandHeadrControlls } from './TopBrandHeadrControlls/TopBrandHeadrControlls';
+import { MiddleArea } from './MiddleArea/MiddleArea';
+import { UserProfileLogout } from './UserProfileLogout/UserProfileLogout';
+import { Header } from './Header/Header';
+import { useMembershipNotifications } from '@/hooks/useMembershipNotifications';
+import { useNotificationsSocket } from '@/hooks/useNotificationsSocket';
+import { disconnectNotificationsSocket } from '@/lib/socket/notifications-socket';
 
 export default function DashboardSidebar({
   children,
@@ -30,21 +37,71 @@ export default function DashboardSidebar({
   seatUsage = { used: 12, limit: 25 },
   onInviteMember,
 }: IDashboardSidebarProps) {
-  const { organisationId, organisationName, organisationRole, user } =
-    useAppSelector((state) => state.auth);
   const pathname = usePathname();
-  const isOwnerOrAdmin = role === 'ORG_ADMIN' || role === 'ORG_SUB_ADMIN';
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { organisationName, organisationRole, user, membershipId } =
+    useAppSelector((state) => state.auth);
+  // console.log('membershipId: ', membershipId);
+  const {
+    items: notifications,
+    markAsReadLocal,
+    markAllAsReadLocal,
+    refresh,
+  } = useMembershipNotifications({ limit: 20, page: 1 }, membershipId);
+
+  const { isConnected } = useNotificationsSocket({
+    userId: user?.id,
+    membershipId,
+    enabled: pathname !== protectedRouteEnum.Notification && Boolean(user?.id),
+    onRefresh: refresh,
+  });
+
+  const effectiveOrgName = organisationName || orgName;
+  const effectiveRole = (organisationRole as TOrgRole) || role;
+  const isOwnerOrAdmin =
+    effectiveRole === 'ORG_ADMIN' ||
+    effectiveRole === 'ORG_SUB_ADMIN' ||
+    effectiveRole === 'SUPER_ADMIN';
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const logoutAbortRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+
+    const handlePageHide = () => {
+      if (logoutAbortRef.current && !logoutAbortRef.current.signal.aborted) {
+        logoutAbortRef.current.abort();
+      }
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      isMountedRef.current = false;
+      window.removeEventListener('pagehide', handlePageHide);
+      if (logoutAbortRef.current && !logoutAbortRef.current.signal.aborted) {
+        logoutAbortRef.current.abort();
+      }
+    };
+  }, []);
 
   // close mobile drawer when route changes
   useEffect(() => {
     setIsMobileOpen(false);
   }, [pathname]);
 
-  // prevent background scrolling when mobile drawer is open
-  usepreventBGScrolling(isMobileOpen);
+  useEffect(() => {
+    dispatch(setLoadingState({ isOpen: isLoggingOut }));
+  }, [isLoggingOut]);
+
+  // prevent background scrolling when mobile drawer is open OR while logging out
+  usepreventBGScrolling(isMobileOpen || isLoggingOut);
 
   const navItems = useMemo(() => {
     const base = [
@@ -92,8 +149,80 @@ export default function DashboardSidebar({
     (seatUsage.used / Math.max(1, seatUsage.limit)) * 100,
   );
 
+  const userInitial = (
+    user?.firstName?.[0] ||
+    user?.email?.[0] ||
+    'U'
+  ).toUpperCase();
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+
+    if (logoutAbortRef.current && !logoutAbortRef.current.signal.aborted) {
+      logoutAbortRef.current.abort();
+    }
+
+    const controller = new AbortController();
+    logoutAbortRef.current = controller;
+
+    setIsMobileOpen(false);
+    setIsLoggingOut(true);
+
+    try {
+      const res = await fetch(proxyRouteEnum.Logout, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        credentials: 'include',
+      });
+
+      if (!res.ok) {
+        let errMsg = 'Failed to log out. Please try again.';
+        try {
+          const data = (await res.json()) as { message?: string };
+          if (data?.message) errMsg = data.message;
+        } catch {
+          // ignore non-json body
+        }
+        throw new Error(errMsg);
+      }
+
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
+      disconnectNotificationsSocket();
+
+      dispatch(clearSession());
+      toast.success('Signed out successfully.');
+      router.push(unProtectedRouteEnum.Signin);
+      router.refresh();
+    } catch (error) {
+      if (
+        !isMountedRef.current ||
+        controller.signal.aborted ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
+        return;
+      }
+
+      const message =
+        error instanceof Error ? error.message : 'Unable to sign out.';
+      toast.error(message);
+      setIsLoggingOut(false);
+    } finally {
+      if (logoutAbortRef.current === controller) {
+        logoutAbortRef.current = null;
+      }
+      setIsLoggingOut(false);
+    }
+  };
+
   return (
     <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex">
+      <LoadingOverlay
+        message="Signing you out..."
+        subText="Please wait while we end your session safely."
+      />
+
       {isMobileOpen && (
         <button
           type="button"
@@ -114,150 +243,53 @@ export default function DashboardSidebar({
           ${isCollapsed ? 'lg:w-20' : 'lg:w-72'}
         `}
       >
-        <div
-          className={`flex items-center border-b border-slate-100 dark:border-slate-800 shrink-0 ${
-            isCollapsed
-              ? 'lg:justify-center lg:px-2 p-4'
-              : 'justify-between p-5'
-          }`}
-        >
-          <div
-            className={`flex items-center gap-3 min-w-0 ${
-              isCollapsed ? 'lg:hidden' : ''
-            }`}
-          >
-            <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/20 shrink-0">
-              <Image
-                alt="CollabDocs Logo"
-                className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/20 shrink-0"
-                src={logo}
-                width={400}
-                height={400}
-                onClick={() =>
-                  (window.location.href = protectedRouteEnum.Dashboard)
-                }
-              ></Image>
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-black truncate">{orgName}</p>
-              <span
-                className={`inline-flex items-center mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold border capitalize ${ROLE_BADGE_STYLES[role]}`}
-              >
-                {role}
-              </span>
-            </div>
-          </div>
+        <TopBrandHeadrControlls
+          effectiveOrgName={effectiveOrgName}
+          effectiveRole={effectiveRole}
+          isCollapsed={isCollapsed}
+          setIsCollapsed={setIsCollapsed}
+          setIsMobileOpen={setIsMobileOpen}
+          notifications={notifications}
 
-          <button
-            type="button"
-            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            onClick={() => setIsCollapsed((prev) => !prev)}
-            className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-          >
-            <Menu size={20} />
-          </button>
+          onMarkAllAsRead={markAllAsReadLocal}
+          onMarkAsRead={markAsReadLocal}
+          isSocketConnected={isConnected}
+        />
 
-          <button
-            type="button"
-            aria-label="Close sidebar"
-            onClick={() => setIsMobileOpen(false)}
-            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-          >
-            <X size={20} />
-          </button>
-        </div>
+        <MiddleArea
+          isCollapsed={isCollapsed}
+          isOwnerOrAdmin={isOwnerOrAdmin}
+          isRouteActive={isRouteActive}
+          navItems={navItems}
+          seatPct={seatPct}
+          seatUsage={seatUsage}
+          onInviteMember={onInviteMember}
+        />
 
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 space-y-6 flex flex-col justify-between">
-          <nav className="space-y-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = isRouteActive(item.href);
+        <UserProfileLogout
+          handleLogout={handleLogout}
+          isCollapsed={isCollapsed}
+          isLoggingOut={isLoggingOut}
+          user={user}
+          userInitial={userInitial}
 
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={isCollapsed ? item.label : undefined}
-                  className={`flex items-center rounded-2xl text-sm font-bold transition-all ${
-                    isCollapsed
-                      ? 'lg:justify-center lg:px-0 px-4 py-3 gap-3'
-                      : 'px-4 py-3 gap-3'
-                  } ${
-                    active
-                      ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Icon size={18} className="shrink-0" />
-                  <span
-                    className={`truncate ${isCollapsed ? 'lg:hidden' : ''}`}
-                  >
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className={isCollapsed ? 'lg:hidden' : ''}>
-            {isOwnerOrAdmin ? (
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-slate-500 dark:text-slate-400">
-                    Seat Utilization
-                  </span>
-                  <span>
-                    {seatUsage.used}/{seatUsage.limit}
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                  <div
-                    className="h-full bg-indigo-600 rounded-full transition-all"
-                    style={{ width: `${seatPct}%` }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={onInviteMember}
-                  className="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-                >
-                  <UserPlus size={15} /> Invite Member
-                </button>
-              </div>
-            ) : (
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                  <Sparkles size={14} /> Member Workspace
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Need extra seats, SSO, or billing changes? Ask an organization
-                  owner or admin.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+          onMarkAllAsRead={markAllAsReadLocal}
+          onMarkAsRead={markAsReadLocal}
+          isSocketConnected={isConnected}
+        />
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="lg:hidden sticky top-0 z-30 h-16 px-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              aria-label="Open navigation menu"
-              onClick={() => setIsMobileOpen(true)}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-500/60 transition-colors shrink-0"
-            >
-              <Menu size={20} />
-            </button>
-            <span className="text-sm font-black truncate">{orgName}</span>
-          </div>
-          <span
-            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border capitalize shrink-0 ${ROLE_BADGE_STYLES[role]}`}
-          >
-            {role}
-          </span>
-        </header>
+        <Header
+          effectiveOrgName={effectiveOrgName}
+          effectiveRole={effectiveRole}
+          setIsMobileOpen={setIsMobileOpen}
+          notifications={notifications}
+
+          onMarkAllAsRead={markAllAsReadLocal}
+          onMarkAsRead={markAsReadLocal}
+          isSocketConnected={isConnected}
+        />
 
         <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-8">
           {children}
