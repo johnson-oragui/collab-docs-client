@@ -1,7 +1,13 @@
 import { NextRequest } from 'next/server';
 
 export const setResponseHeaders = async (request: NextRequest) => {
-  const body = await request.json();
+  let body = { clientUserAgent: '' };
+  try {
+    body = await request.json();
+  } catch {
+    // ignore
+  }
+
   const incomingUserAgent =
     request.headers.get('user-agent') ??
     (typeof body?.clientUserAgent === 'string' ? body.clientUserAgent : '') ??
