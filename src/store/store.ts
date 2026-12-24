@@ -1,10 +1,12 @@
 import { configureStore } from '@reduxjs/toolkit';
 import authReducer from './slices/authSlice';
+import loadingStateReducer from './slices/loadingStateSlice';
 
 export const makeStore = () =>
   configureStore({
     reducer: {
       auth: authReducer,
+      loadingState: loadingStateReducer,
     },
   });
 
