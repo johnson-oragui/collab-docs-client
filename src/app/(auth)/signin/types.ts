@@ -32,6 +32,7 @@ export interface ILoginSuccessData {
   organisationId: string;
   organisationName: string;
   organisationRole: string;
+  membershipId: string;
 }
 
 export interface ILoginResponse {

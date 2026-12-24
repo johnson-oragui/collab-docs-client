@@ -1,7 +1,9 @@
-export default function DashboardLayout({
+import DashboardLayout from './DashboardLayout/DashboardLayout';
+
+export default function RootDashboardLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <div>{children}</div>;
+  return <DashboardLayout>{children}</DashboardLayout>;
 }

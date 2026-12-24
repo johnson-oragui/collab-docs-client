@@ -1,3 +1,5 @@
-export default function Dashboard() {
-  return <>Dashboard</>;
+import Dashboard from './Dashboard/Dashboard';
+
+export default function DashboardPage() {
+  return <Dashboard />;
 }

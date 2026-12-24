@@ -1,6 +1,12 @@
 export const protectedRouteEnum = {
   Dashboard: '/dashboard',
   Settings: '/settings',
+  Docs: '/dashboard/docs',
+  MembersSettings: '/settings/members',
+  RolesPermissions: '/settings/security',
+  SettingsBillings: '/settings/billing',
+  WorkSpace: '/dashboard/workspace',
+  Notification: '/dashboard/notifications',
 } as const;
 
 export const unProtectedRouteEnum = {
@@ -25,4 +31,25 @@ export const proxyRouteEnum = {
   ForgotPassword: '/api/v1/auth/password-forgot',
   MagicLink: '/api/v1/auth/magic-link',
   MagicLinkVerify: '/api/v1/auth/magic-link-verify',
+  Logout: '/api/v1/auth/signout',
+  Graphql: '/api/graphql',
+  UserData: '/api/v1/users/me',
+} as const;
+
+export const NotificationTypeEnum = {
+  ALERT: 'ALERT',
+  ANNOUNCEMENT: 'ANNOUNCEMENT',
+  REMINDER: 'REMINDER',
+  SYSTEM: 'SYSTEM',
+} as const;
+
+export const NotificationStatusEnum = {
+  DRAFT: 'DRAFT',
+  PUBLISHED: 'PUBLISHED',
+} as const;
+
+export const OrganisationMembershipStatusEnum = {
+  ACTIVE: 'ACTIVE',
+  PENDING: 'PENDING',
+  SUSPENDED: 'SUSPENDED',
 } as const;

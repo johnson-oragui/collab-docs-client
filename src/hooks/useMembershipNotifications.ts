@@ -1,0 +1,188 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import {
+  fetchMembershipNotifications,
+  IGetNotificationsQueryInput,
+  IGQLMembershipNotification,
+  IGQLPaginationMeta,
+} from '@/lib/graphql/notifications';
+import { INotificationItem } from '@/components/NotificationBell/types';
+import { formatRelativeTime } from '@/lib/util/formatRelativeTime';
+import { useAppSelector } from '@/store/hooks';
+
+export function mapMembershipNotification(
+  item: IGQLMembershipNotification,
+): INotificationItem {
+  const isRead = Boolean(item.isRead ?? item.readAt);
+
+  return {
+    id: item.id,
+    title: item.title || 'Workspace notification',
+    description: item.message ?? undefined,
+    createdAt: formatRelativeTime(item.publishedAt),
+    read: isRead,
+  };
+}
+
+export function useMembershipNotifications(
+  queryInput: IGetNotificationsQueryInput = {},
+  membershipIdOption: string | null,
+) {
+  const { membershipId: stateMembershipId } = useAppSelector(
+    (state) => state.auth,
+  );
+
+  const [items, setItems] = useState<INotificationItem[]>([]);
+  const [meta, setMeta] = useState<IGQLPaginationMeta | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
+
+  const { page, limit, type, unreadOnly, membershipId } = queryInput;
+
+  const load = useCallback(async () => {
+    abortRef.current?.abort();
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const requestId = ++requestIdRef.current;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const result = await fetchMembershipNotifications(
+        {
+          page,
+          limit,
+          type,
+          unreadOnly,
+          membershipId,
+        },
+        controller.signal,
+      );
+
+      if (controller.signal.aborted || requestId !== requestIdRef.current) {
+        return;
+      }
+
+      setItems(result.data.map(mapMembershipNotification));
+      setMeta(result.meta);
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        requestId !== requestIdRef.current ||
+        (err instanceof DOMException && err.name === 'AbortError')
+      ) {
+        return;
+      }
+
+      const msg =
+        err instanceof Error ? err.message : 'Failed to load notifications.';
+
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      if (requestId === requestIdRef.current) {
+        abortRef.current = null;
+        setIsLoading(false);
+      }
+    }
+  }, [page, limit, type, unreadOnly, membershipId]);
+
+  // Fetch notifications when query parameters change.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
+  }, [load]);
+
+  const markAsReadLocal = useCallback(async (notificationId: string) => {
+    setIsUpdating(true);
+
+    try {
+      const res = await fetch(
+        `/api/v1/organisation-notifications/${encodeURIComponent(notificationId)}/members`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ read: true }),
+        },
+      );
+
+      const data = await res.json();
+
+      if (!res.ok || data?.success === false) {
+        throw new Error(data?.message || 'Failed to update read status.');
+      }
+
+      toast.success(data?.message || 'Marked 1 notification as read.');
+
+      setItems((prev) =>
+        prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n)),
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Unable to update status.',
+      );
+    } finally {
+      setIsUpdating(false);
+    }
+  }, []);
+
+  const markAllAsReadLocal = useCallback(async () => {
+    const membershipId = membershipIdOption ?? stateMembershipId;
+
+    if (!membershipId) {
+      toast.error('No active membership ID found for mark-all-read.');
+      return;
+    }
+
+    setIsUpdating(true);
+
+    try {
+      const res = await fetch(
+        `/api/v1/organisation-notifications/memberships/${encodeURIComponent(membershipId)}/read-all`,
+        { method: 'PATCH' },
+      );
+
+      const data = await res.json();
+
+      if (!res.ok || data?.success === false) {
+        throw new Error(data?.message || 'Failed to mark all as read.');
+      }
+
+      toast.success(data?.message || 'All notifications marked as read.');
+
+      setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Unable to mark all as read.',
+      );
+    } finally {
+      setIsUpdating(false);
+    }
+  }, [membershipIdOption, stateMembershipId]);
+
+  return {
+    items,
+    meta,
+    isLoading: isLoading || isUpdating,
+    isUpdating,
+    error,
+    refresh: load,
+    markAsReadLocal,
+    markAllAsReadLocal,
+  };
+}

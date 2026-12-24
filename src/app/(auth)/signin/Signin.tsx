@@ -48,6 +48,7 @@ export default function Signin({ rawNext }: { rawNext?: string }) {
         organisationName: data.organisationName,
         organisationRole: data.organisationRole,
         user: data.user,
+        membershipId: data.membershipId,
       }),
     );
 
