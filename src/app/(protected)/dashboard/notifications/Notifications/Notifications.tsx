@@ -1,12 +1,6 @@
 'use client';
 
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppSelector } from '@/store/hooks';
@@ -128,7 +122,7 @@ export default function Notifications() {
     if (activeTab === 'inbox' && !drafts.length) {
       loadDrafts();
     }
-  }, [activeTab, drafts.length]);
+  }, [activeTab, drafts.length, loadDrafts]);
 
   const handlePageChange = (nextPage: number) => {
     setSelectedIds([]);
