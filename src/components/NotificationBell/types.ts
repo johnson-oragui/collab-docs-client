@@ -3,6 +3,7 @@ export interface INotificationItem {
   title: string;
   description?: string;
   createdAt: string;
+  isDraft: boolean;
   read: boolean;
   href?: string;
 }

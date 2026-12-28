@@ -26,7 +26,9 @@ export const Header = ({
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {meta?.total ?? notifications.length} total · {unreadCount} unread
           </p>
-          <SocketStatusPill isConnected={isSocketConnected} />
+          {activeTab === 'inbox' && (
+            <SocketStatusPill isConnected={isSocketConnected} />
+          )}
         </div>
       </div>
 

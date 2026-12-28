@@ -73,7 +73,17 @@ export function useNotificationsSocket({
     };
 
     const handleDelivery = (payload: INotificationDeliveryPayload) => {
-      if (!payload) return;
+      if (!payload) {
+        console.log(
+          `no payload notification event received=${NOTIFICATION_SOCKET_EVENT}`,
+          JSON.stringify(payload),
+        );
+        return;
+      }
+      console.log(
+        `receiving notification event=${NOTIFICATION_SOCKET_EVENT}`,
+        JSON.stringify(payload),
+      );
 
       if (
         membershipId &&
@@ -130,9 +140,9 @@ export function useNotificationsSocket({
         refreshTimerRef.current = null;
       }
 
-      if (membershipId && socket.connected) {
-        socket.emit('notifications:unsubscribe', { membershipId });
-      }
+      // if (membershipId && socket.connected) {
+      //   socket.emit('notifications:unsubscribe', { membershipId });
+      // } BE already subscribes on connection
 
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
@@ -148,6 +158,6 @@ export function useNotificationsSocket({
   }, [userId]);
 
   return {
-    isConnected: enabled && !!userId && isConnected,
+    isConnected: enabled && isConnected,
   };
 }

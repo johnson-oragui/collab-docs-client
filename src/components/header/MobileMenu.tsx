@@ -72,14 +72,14 @@ export function MobileMenu({ open, onClose, user }: MobileMenuProps) {
           ) : (
             <div className="flex flex-col gap-2">
               <Link
-                href="/auth/signin"
+                href="/signin"
                 onClick={onClose}
                 className="text-center p-2 rounded-lg border"
               >
                 Sign In
               </Link>
               <Link
-                href="/auth/signup"
+                href="/signup"
                 onClick={onClose}
                 className="text-center p-2 rounded-lg bg-indigo-600 text-white"
               >
