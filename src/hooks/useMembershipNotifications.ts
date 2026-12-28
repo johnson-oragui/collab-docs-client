@@ -11,6 +11,8 @@ import {
 import { INotificationItem } from '@/components/NotificationBell/types';
 import { formatRelativeTime } from '@/lib/util/formatRelativeTime';
 import { useAppSelector } from '@/store/hooks';
+import { fetchDraftNotifications } from '@/lib/graphql/draftNotifications';
+import { INotificationDraftItem } from '@/app/(protected)/dashboard/notifications/Notifications/types';
 
 export function mapMembershipNotification(
   item: IGQLMembershipNotification,
@@ -23,18 +25,21 @@ export function mapMembershipNotification(
     description: item.message ?? undefined,
     createdAt: formatRelativeTime(item.publishedAt),
     read: isRead,
+    isDraft: !!item.publishedAt,
   };
 }
 
 export function useMembershipNotifications(
   queryInput: IGetNotificationsQueryInput = {},
   membershipIdOption: string | null,
+  draftQueryInput: Partial<IGetNotificationsQueryInput> = {},
 ) {
   const { membershipId: stateMembershipId } = useAppSelector(
     (state) => state.auth,
   );
 
   const [items, setItems] = useState<INotificationItem[]>([]);
+  const [drafts, setDrafts] = useState<INotificationDraftItem[]>([]);
   const [meta, setMeta] = useState<IGQLPaginationMeta | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -42,8 +47,82 @@ export function useMembershipNotifications(
 
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
+  const draftAbortRef = useRef<AbortController | null>(null);
+  const draftRequestIdRef = useRef(0);
 
   const { page, limit, type, unreadOnly, membershipId } = queryInput;
+  const {
+    page: draftPage,
+    limit: draftLimit,
+    type: draftType,
+  } = draftQueryInput ?? {};
+
+  const loadDrafts = useCallback(async () => {
+    draftAbortRef.current?.abort();
+
+    const controller = new AbortController();
+    draftAbortRef.current = controller;
+
+    const requestId = ++draftRequestIdRef.current;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const result = await fetchDraftNotifications(
+        {
+          page: draftPage,
+          limit: draftLimit,
+          type: draftType,
+        },
+        controller.signal,
+      );
+
+      if (
+        controller.signal.aborted ||
+        requestId !== draftRequestIdRef.current
+      ) {
+        return;
+      }
+
+      const data: INotificationDraftItem[] = result.data.map((d) => ({
+        createdAt: d.createdAt ?? '',
+        id: d.id,
+        message: d.message ?? '',
+        status: 'DRAFT',
+        title: d.title ?? '',
+        type: d.type ?? 'SYSTEM',
+        draftExpiresAt: d.draftExpiresAt ?? '',
+        recipientMembershipIds: d.recipients.map((r) => {
+          return r.membership.id ?? '';
+        }),
+      }));
+
+      setDrafts(data);
+      setMeta(result.meta);
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        requestId !== draftRequestIdRef.current ||
+        (err instanceof DOMException && err.name === 'AbortError')
+      ) {
+        return;
+      }
+
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Failed to load drafted notifications.';
+
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      if (requestId === draftRequestIdRef.current) {
+        draftAbortRef.current = null;
+        setIsLoading(false);
+      }
+    }
+  }, [draftPage, draftLimit, draftType]);
 
   const load = useCallback(async () => {
     abortRef.current?.abort();
@@ -107,6 +186,16 @@ export function useMembershipNotifications(
       abortRef.current?.abort();
     };
   }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadDrafts();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      draftAbortRef.current?.abort();
+    };
+  }, [loadDrafts]);
 
   const markAsReadLocal = useCallback(async (notificationId: string) => {
     setIsUpdating(true);
@@ -181,8 +270,12 @@ export function useMembershipNotifications(
     isLoading: isLoading || isUpdating,
     isUpdating,
     error,
+    drafts,
+
+    loadDrafts,
     refresh: load,
     markAsReadLocal,
     markAllAsReadLocal,
+    setDrafts,
   };
 }

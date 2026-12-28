@@ -1,6 +1,12 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppSelector } from '@/store/hooks';
@@ -34,12 +40,10 @@ export default function Notifications() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
 
-  // admin-created drafts/items tracked locally in this session
-  const [drafts, setDrafts] = useState<INotificationDraftItem[]>([]);
-
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [editingDraft, setEditingDraft] =
     useState<INotificationDraftItem | null>(null);
+
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [type, setType] = useState<TNotificationType>(
@@ -58,6 +62,9 @@ export default function Notifications() {
     meta,
     isLoading,
     refresh,
+    drafts,
+    setDrafts,
+    loadDrafts,
   } = useMembershipNotifications(
     {
       page,
@@ -65,6 +72,7 @@ export default function Notifications() {
       unreadOnly: unreadOnly || undefined,
     },
     membershipId,
+    { limit: 20, page: 1, type: undefined },
   );
 
   const activeMembershipId = useMemo(() => {
@@ -115,6 +123,12 @@ export default function Notifications() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'inbox' && !drafts.length) {
+      loadDrafts();
+    }
+  }, [activeTab, drafts.length]);
 
   const handlePageChange = (nextPage: number) => {
     setSelectedIds([]);
@@ -382,7 +396,9 @@ export default function Notifications() {
         toast.success(data?.message || 'Notification created successfully.');
         if ((created?.status ?? status) === 'PUBLISHED') {
           await refresh();
+          return;
         }
+        await loadDrafts();
       }
 
       setIsComposerOpen(false);
@@ -443,6 +459,7 @@ export default function Notifications() {
       );
       toast.success(data?.message || 'Notification published.');
       await refresh();
+      await loadDrafts();
     } catch (error) {
       if (
         !isMountedRef.current ||
@@ -521,7 +538,12 @@ export default function Notifications() {
         meta={meta}
         notifications={notifications}
         openCreateModal={openCreateModal}
-        refresh={refresh}
+        refresh={async () => {
+          if (activeTab === 'manage') {
+            return await loadDrafts();
+          }
+          await refresh();
+        }}
         unreadCount={unreadCount}
         isSocketConnected={isConnected}
       />
