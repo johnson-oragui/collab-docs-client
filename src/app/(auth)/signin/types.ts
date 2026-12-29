@@ -24,7 +24,7 @@ export interface ILoginUser {
 }
 
 export interface ILoginSuccessData {
-  requiresOrganisationSelection: false;
+  requiresOrganisationSelection: boolean;
   accessToken: string;
   tokenType: string;
   expiresAt: string;

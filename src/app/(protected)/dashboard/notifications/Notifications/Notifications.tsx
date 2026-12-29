@@ -15,6 +15,7 @@ import { InboxFeed } from './InboxFeed/InboxFeed';
 import { DraftsManagement } from './DraftsManagement/DraftsManagement';
 import PaginationControls from './PaginationControls/PaginationControls';
 import { useNotificationsSocket } from '@/hooks/useNotificationsSocket';
+import { authorizedFetch } from '@/lib/auth/authorized-fetch';
 
 const NOTIFICATION_TYPES: TNotificationType[] =
   Object.values(NotificationTypeEnum);
@@ -192,7 +193,7 @@ export default function Notifications() {
 
     setIsMutating(true);
     try {
-      const res = await fetch(
+      const res = await authorizedFetch(
         `/api/v1/organisation-notifications/${encodeURIComponent(primaryId)}/members`,
         {
           method: 'PATCH',
@@ -256,7 +257,7 @@ export default function Notifications() {
 
     setIsMutating(true);
     try {
-      const res = await fetch(
+      const res = await authorizedFetch(
         `/api/v1/organisation-notifications/memberships/${encodeURIComponent(activeMembershipId)}/read-all`,
         { method: 'PATCH', credentials: 'include' },
       );
@@ -312,7 +313,7 @@ export default function Notifications() {
 
     try {
       if (editingDraft) {
-        const res = await fetch(
+        const res = await authorizedFetch(
           `/api/v1/organisation-notifications/${encodeURIComponent(editingDraft.id)}`,
           {
             method: 'PATCH',
@@ -349,18 +350,21 @@ export default function Notifications() {
         );
         toast.success(data?.message || 'Notification updated successfully.');
       } else {
-        const res = await fetch('/api/v1/organisation-notifications', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: title.trim(),
-            message: message.trim(),
-            type,
-            status,
-            recipientMembershipIds,
-          }),
-          credentials: 'include',
-        });
+        const res = await authorizedFetch(
+          '/api/v1/organisation-notifications',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: title.trim(),
+              message: message.trim(),
+              type,
+              status,
+              recipientMembershipIds,
+            }),
+            credentials: 'include',
+          },
+        );
         const data = await res.json();
 
         if (!isMountedRef.current || controller.signal.aborted) return;
@@ -428,7 +432,7 @@ export default function Notifications() {
 
     setIsMutating(true);
     try {
-      const res = await fetch(
+      const res = await authorizedFetch(
         `/api/v1/organisation-notifications/${encodeURIComponent(draftId)}/publish`,
         { method: 'POST', credentials: 'include' },
       );
@@ -486,7 +490,7 @@ export default function Notifications() {
 
     setIsMutating(true);
     try {
-      const res = await fetch(
+      const res = await authorizedFetch(
         `/api/v1/organisation-notifications/${encodeURIComponent(draftId)}`,
         { method: 'DELETE' },
       );

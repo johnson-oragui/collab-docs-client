@@ -34,6 +34,7 @@ export const proxyRouteEnum = {
   Logout: '/api/v1/auth/signout',
   Graphql: '/api/graphql',
   UserData: '/api/v1/users/me',
+  Refresh: '/api/v1/auth/refresh',
 } as const;
 
 export const NotificationTypeEnum = {

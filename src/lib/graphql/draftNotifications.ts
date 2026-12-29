@@ -1,4 +1,5 @@
-import { NotificationTypeEnum, proxyRouteEnum } from '../enums';
+import { NotificationTypeEnum } from '../enums';
+import { graphqlRequest } from './client';
 
 export type TNotificationType =
   (typeof NotificationTypeEnum)[keyof typeof NotificationTypeEnum];
@@ -99,43 +100,23 @@ export async function fetchDraftNotifications(
   input: IGetNotificationsQueryInput = {},
   signal?: AbortSignal,
 ): Promise<IGQLDraftNotificationsPaginatedResponse> {
-  const res = await fetch(proxyRouteEnum.Graphql, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store',
+  const data = await graphqlRequest<{
+    getNotificationDrafts: IGQLDraftNotificationsPaginatedResponse;
+  }>({
+    operationName: 'GetNotificationDrafts',
+    query: GET_DRAFT_NOTIFICATIONS_QUERY,
     signal,
-    body: JSON.stringify({
-      operationName: 'GetNotificationDrafts',
-      query: GET_DRAFT_NOTIFICATIONS_QUERY,
-      variables: {
-        filter: {
-          limit: input.limit ?? 20,
-          page: input.page ?? 1,
-          // ...(input.membershipId ? { membershipId: input.membershipId } : {}),
-          ...(input.type ? { type: input.type } : {}),
-          // ...(input.unreadOnly !== undefined
-          // ? { unreadOnly: input.unreadOnly }
-          // : {}),
-        },
+    fallbackErrorMessage: 'Failed to load drafted notifications.',
+    variables: {
+      filter: {
+        limit: input.limit ?? 20,
+        page: input.page ?? 1,
+        ...(input.type ? { type: input.type } : {}),
       },
-    }),
+    },
   });
 
-  const payload = (await res.json()) as IGraphQLResponse<{
-    getNotificationDrafts: IGQLDraftNotificationsPaginatedResponse;
-  }>;
-
-  if (!res.ok) {
-    const msg =
-      payload.errors?.[0]?.message || 'Failed to load drafted notifications.';
-    throw new Error(msg);
-  }
-
-  if (payload.errors?.length) {
-    throw new Error(payload.errors[0].message);
-  }
-
-  const result = payload.data?.getNotificationDrafts;
+  const result = data.getNotificationDrafts;
   if (!result) {
     throw new Error(
       'Empty drafted notifications response from GraphQL server.',

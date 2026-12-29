@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { protectedRouteEnum } from '@/lib/enums';
-import { resolveSafeRedirectTarget } from '@/lib/auth-redirect';
+import { resolveSafeRedirectTarget } from '@/lib/auth/auth-redirect';
 
 export function usePostSigninRedirect(rawNext?: string) {
   const router = useRouter();

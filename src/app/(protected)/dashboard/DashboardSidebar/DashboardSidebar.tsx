@@ -28,6 +28,7 @@ import { Header } from './Header/Header';
 import { useMembershipNotifications } from '@/hooks/useMembershipNotifications';
 import { useNotificationsSocket } from '@/hooks/useNotificationsSocket';
 import { disconnectNotificationsSocket } from '@/lib/socket/notifications-socket';
+import { authorizedFetch } from '@/lib/auth/authorized-fetch';
 
 export default function DashboardSidebar({
   children,
@@ -96,11 +97,6 @@ export default function DashboardSidebar({
       }
     };
   }, []);
-
-  // close mobile drawer when route changes
-  // useEffect(() => {
-  //   setIsMobileOpen(false);
-  // }, [pathname]);
 
   useEffect(() => {
     dispatch(
@@ -181,14 +177,14 @@ export default function DashboardSidebar({
     setIsLoggingOut(true);
 
     try {
-      const res = await fetch(proxyRouteEnum.Logout, {
+      const res = await authorizedFetch(proxyRouteEnum.Logout, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         credentials: 'include',
       });
 
-      if (!res.ok) {
+      if (!res.ok && res.status !== 401) {
         let errMsg = 'Failed to log out. Please try again.';
         try {
           const data = (await res.json()) as { message?: string };
