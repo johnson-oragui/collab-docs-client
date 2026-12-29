@@ -17,6 +17,7 @@ import { IMagicLinkVerifyProps, TVerifyStage } from './types';
 import {
   ILoginOrganisationOption,
   ILoginResponse,
+  ILoginSelectionData,
   ILoginSuccessData,
 } from '../../signin/types';
 import { proxyRouteEnum } from '@/lib/enums';
@@ -139,7 +140,8 @@ export default function MagicLinkVerify({
         }
 
         if (data.data?.requiresOrganisationSelection) {
-          const orgList = (data.data as any).organisations ?? [];
+          const orgList =
+            (data.data as unknown as ILoginSelectionData).organisations ?? [];
 
           setOrganizations(orgList);
           setSelectedOrgId(orgList[0]?.organisationId);

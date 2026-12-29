@@ -7,6 +7,7 @@ import {
   ILoginOrganisationOption,
   ILoginPayload,
   ILoginResponse,
+  ILoginSelectionData,
   ILoginSuccessData,
 } from './types';
 import { OrganizationSelectStep } from './OrganizationSelectStep/OrganizationSelectStep';
@@ -84,7 +85,7 @@ export default function Signin({ rawNext }: { rawNext?: string }) {
       }
 
       if (data.data.requiresOrganisationSelection) {
-        const orgList = (data.data as any).organisations ?? [];
+        const orgList = (data.data as ILoginSelectionData).organisations ?? [];
         setOrganisations(orgList);
         setSelectedOrganisationId(orgList[0]?.organisationId ?? '');
         return;

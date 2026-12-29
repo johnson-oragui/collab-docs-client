@@ -20,7 +20,7 @@ export function AuthSessionWatcher() {
       return;
     }
     authRefreshManager.scheduleFromState();
-  }, [Boolean(user), expiresAt]);
+  }, [user, expiresAt]);
 
   return null;
 }
