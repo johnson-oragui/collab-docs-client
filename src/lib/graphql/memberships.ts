@@ -77,15 +77,6 @@ export const GET_ORGANISATION_MEMBERSHIPS_QUERY = `
   }
 `;
 
-interface IGraphQLErrorItem {
-  message: string;
-}
-
-interface IGraphQLResponse<TData> {
-  data?: TData;
-  errors?: IGraphQLErrorItem[];
-}
-
 export async function fetchOrganisationMemberships(
   filter: IGetOrganisationMembershipsInput = {},
   signal?: AbortSignal,

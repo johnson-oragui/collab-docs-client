@@ -8,6 +8,7 @@ import { setSession } from '@/store/slices/authSlice';
 import { proxyRouteEnum } from '@/lib/enums';
 import { TOrgRole } from '../DashboardSidebar/types';
 import { LoadingOverlay } from '@/components/LoadingOverlay/LoadingOverlay';
+import { authorizedFetch } from '@/lib/auth/authorized-fetch';
 
 export default function DashboardLayout({
   children,
@@ -22,7 +23,7 @@ export default function DashboardLayout({
   useEffect(() => {
     if (user && membershipId) return;
 
-    fetch(proxyRouteEnum.UserData, {
+    authorizedFetch(proxyRouteEnum.UserData, {
       method: 'GET',
       credentials: 'include',
     })

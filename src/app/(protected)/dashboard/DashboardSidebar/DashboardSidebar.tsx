@@ -98,11 +98,6 @@ export default function DashboardSidebar({
     };
   }, []);
 
-  // close mobile drawer when route changes
-  // useEffect(() => {
-  //   setIsMobileOpen(false);
-  // }, [pathname]);
-
   useEffect(() => {
     dispatch(
       setLoadingState({
@@ -189,7 +184,7 @@ export default function DashboardSidebar({
         credentials: 'include',
       });
 
-      if (!res.ok) {
+      if (!res.ok && res.status !== 401) {
         let errMsg = 'Failed to log out. Please try again.';
         try {
           const data = (await res.json()) as { message?: string };
