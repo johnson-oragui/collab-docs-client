@@ -13,6 +13,7 @@ import { formatRelativeTime } from '@/lib/util/formatRelativeTime';
 import { useAppSelector } from '@/store/hooks';
 import { fetchDraftNotifications } from '@/lib/graphql/draftNotifications';
 import { INotificationDraftItem } from '@/app/(protected)/dashboard/notifications/Notifications/types';
+import { authorizedFetch } from '@/lib/auth/authorized-fetch';
 
 export function mapMembershipNotification(
   item: IGQLMembershipNotification,
@@ -201,7 +202,7 @@ export function useMembershipNotifications(
     setIsUpdating(true);
 
     try {
-      const res = await fetch(
+      const res = await authorizedFetch(
         `/api/v1/organisation-notifications/${encodeURIComponent(notificationId)}/members`,
         {
           method: 'PATCH',
@@ -241,7 +242,7 @@ export function useMembershipNotifications(
     setIsUpdating(true);
 
     try {
-      const res = await fetch(
+      const res = await authorizedFetch(
         `/api/v1/organisation-notifications/memberships/${encodeURIComponent(membershipId)}/read-all`,
         { method: 'PATCH' },
       );
