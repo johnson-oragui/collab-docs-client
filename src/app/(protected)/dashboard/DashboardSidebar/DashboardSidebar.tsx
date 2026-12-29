@@ -28,6 +28,7 @@ import { Header } from './Header/Header';
 import { useMembershipNotifications } from '@/hooks/useMembershipNotifications';
 import { useNotificationsSocket } from '@/hooks/useNotificationsSocket';
 import { disconnectNotificationsSocket } from '@/lib/socket/notifications-socket';
+import { authorizedFetch } from '@/lib/auth/authorized-fetch';
 
 export default function DashboardSidebar({
   children,
@@ -181,7 +182,7 @@ export default function DashboardSidebar({
     setIsLoggingOut(true);
 
     try {
-      const res = await fetch(proxyRouteEnum.Logout, {
+      const res = await authorizedFetch(proxyRouteEnum.Logout, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
