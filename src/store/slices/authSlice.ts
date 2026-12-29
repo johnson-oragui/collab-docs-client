@@ -29,13 +29,17 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    setSession(state, action: PayloadAction<IAuthState>) {
-      state.user = action.payload.user;
-      state.organisationId = action.payload.organisationId;
-      state.organisationName = action.payload.organisationName;
-      state.organisationRole = action.payload.organisationRole;
-      state.expiresAt = action.payload.expiresAt;
-      state.membershipId = action.payload.membershipId;
+    setSession(state, action: PayloadAction<Partial<IAuthState>>) {
+      if (action.payload.user) state.user = action.payload.user;
+      if (action.payload.organisationId)
+        state.organisationId = action.payload.organisationId;
+      if (action.payload.organisationName)
+        state.organisationName = action.payload.organisationName;
+      if (action.payload.organisationRole)
+        state.organisationRole = action.payload.organisationRole;
+      if (action.payload.expiresAt) state.expiresAt = action.payload.expiresAt;
+      if (action.payload.membershipId)
+        state.membershipId = action.payload.membershipId;
     },
     clearSession(state) {
       Object.assign(state, initialState);
