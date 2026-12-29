@@ -21,6 +21,7 @@ import {
 } from '../../signin/types';
 import { proxyRouteEnum } from '@/lib/enums';
 import { usePostSigninRedirect } from '@/hooks/usePostSigninRedirect';
+import { authRefreshManager } from '@/lib/auth/refresh-manager';
 
 export default function MagicLinkVerify({
   authFlow,
@@ -68,6 +69,8 @@ export default function MagicLinkVerify({
           );
 
           toast.success('Signin success');
+
+          authRefreshManager.resetRedirectGuard();
 
           redirectAfterSignin();
         }
@@ -136,7 +139,7 @@ export default function MagicLinkVerify({
         }
 
         if (data.data?.requiresOrganisationSelection) {
-          const orgList = data.data?.organisations ?? [];
+          const orgList = (data.data as any).organisations ?? [];
 
           setOrganizations(orgList);
           setSelectedOrgId(orgList[0]?.organisationId);

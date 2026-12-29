@@ -17,6 +17,7 @@ import { usePostSigninRedirect } from '@/hooks/usePostSigninRedirect';
 import { useAppDispatch } from '@/store/hooks';
 import { setSession } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
+import { authRefreshManager } from '@/lib/auth/refresh-manager';
 
 export default function Signin({ rawNext }: { rawNext?: string }) {
   const dispatch = useAppDispatch();
@@ -53,6 +54,7 @@ export default function Signin({ rawNext }: { rawNext?: string }) {
     );
 
     toast.success('Signin success');
+    authRefreshManager.resetRedirectGuard();
 
     redirectAfterSignin();
   };
@@ -82,7 +84,7 @@ export default function Signin({ rawNext }: { rawNext?: string }) {
       }
 
       if (data.data.requiresOrganisationSelection) {
-        const orgList = data.data.organisations ?? [];
+        const orgList = (data.data as any).organisations ?? [];
         setOrganisations(orgList);
         setSelectedOrganisationId(orgList[0]?.organisationId ?? '');
         return;
