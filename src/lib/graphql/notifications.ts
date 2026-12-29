@@ -1,4 +1,6 @@
-import { NotificationTypeEnum, proxyRouteEnum } from '../enums';
+import { graphqlRequest } from './client';
+
+import { NotificationTypeEnum } from '../enums';
 
 export type TNotificationType =
   (typeof NotificationTypeEnum)[keyof typeof NotificationTypeEnum];
@@ -75,49 +77,31 @@ export interface IGraphQLResponse<TData> {
   data?: TData;
   errors?: IGraphQLErrorItem[];
 }
-
 export async function fetchMembershipNotifications(
   input: IGetNotificationsQueryInput = {},
   signal?: AbortSignal,
 ): Promise<IGQLMembershipNotificationsPaginatedResponse> {
-  const res = await fetch(proxyRouteEnum.Graphql, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store',
+  const data = await graphqlRequest<{
+    getMembershipNotifications: IGQLMembershipNotificationsPaginatedResponse;
+  }>({
+    operationName: 'GetMembershipNotifications',
+    query: GET_MEMBERSHIP_NOTIFICATIONS_QUERY,
     signal,
-    body: JSON.stringify({
-      operationName: 'GetMembershipNotifications',
-      query: GET_MEMBERSHIP_NOTIFICATIONS_QUERY,
-      variables: {
-        filter: {
-          limit: input.limit ?? 20,
-          page: input.page ?? 1,
-          ...(input.membershipId ? { membershipId: input.membershipId } : {}),
-          ...(input.type ? { type: input.type } : {}),
-          ...(input.unreadOnly !== undefined
-            ? { unreadOnly: input.unreadOnly }
-            : {}),
-        },
+    fallbackErrorMessage: 'Failed to load membership notifications.',
+    variables: {
+      filter: {
+        limit: input.limit ?? 20,
+        page: input.page ?? 1,
+        ...(input.membershipId ? { membershipId: input.membershipId } : {}),
+        ...(input.type ? { type: input.type } : {}),
+        ...(input.unreadOnly !== undefined
+          ? { unreadOnly: input.unreadOnly }
+          : {}),
       },
-    }),
+    },
   });
 
-  const payload = (await res.json()) as IGraphQLResponse<{
-    getMembershipNotifications: IGQLMembershipNotificationsPaginatedResponse;
-  }>;
-
-  if (!res.ok) {
-    const msg =
-      payload.errors?.[0]?.message ||
-      'Failed to load membership notifications.';
-    throw new Error(msg);
-  }
-
-  if (payload.errors?.length) {
-    throw new Error(payload.errors[0].message);
-  }
-
-  const result = payload.data?.getMembershipNotifications;
+  const result = data.getMembershipNotifications;
   if (!result) {
     throw new Error('Empty notifications response from GraphQL server.');
   }

@@ -1,4 +1,5 @@
-import { OrganisationMembershipStatusEnum, proxyRouteEnum } from '../enums';
+import { OrganisationMembershipStatusEnum } from '../enums';
+import { graphqlRequest } from './client';
 import { IGQLPaginationMeta } from './notifications';
 
 export type TOrganisationMembershipStatus =
@@ -89,49 +90,33 @@ export async function fetchOrganisationMemberships(
   filter: IGetOrganisationMembershipsInput = {},
   signal?: AbortSignal,
 ): Promise<IGQLOrganisationMembershipListResponse> {
-  const res = await fetch(proxyRouteEnum.Graphql, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store',
+  const data = await graphqlRequest<{
+    getOrganisationMemberships: IGQLOrganisationMembershipListResponse;
+  }>({
+    operationName: 'GetOrganisationMemberships',
+    query: GET_ORGANISATION_MEMBERSHIPS_QUERY,
     signal,
-    body: JSON.stringify({
-      operationName: 'GetOrganisationMemberships',
-      query: GET_ORGANISATION_MEMBERSHIPS_QUERY,
-      variables: {
-        filter: {
-          limit: filter.limit ?? 50,
-          page: filter.page ?? 1,
-          ...(filter.id ? { id: filter.id } : {}),
-          ...(filter.memberEmail ? { memberEmail: filter.memberEmail } : {}),
-          ...(filter.status ? { status: filter.status } : {}),
-          ...(filter.suspendedFrom
-            ? { suspendedFrom: filter.suspendedFrom }
-            : {}),
-          ...(filter.suspendedTill
-            ? { suspendedTill: filter.suspendedTill }
-            : {}),
-          ...(filter.suspendedTo ? { suspendedTo: filter.suspendedTo } : {}),
-        },
+    fallbackErrorMessage: 'Failed to load organisation memberships.',
+    variables: {
+      filter: {
+        limit: filter.limit ?? 50,
+        page: filter.page ?? 1,
+        ...(filter.id ? { id: filter.id } : {}),
+        ...(filter.memberEmail ? { memberEmail: filter.memberEmail } : {}),
+        ...(filter.status ? { status: filter.status } : {}),
+        ...(filter.suspendedFrom
+          ? { suspendedFrom: filter.suspendedFrom }
+          : {}),
+        ...(filter.suspendedTill
+          ? { suspendedTill: filter.suspendedTill }
+          : {}),
+        ...(filter.suspendedTo ? { suspendedTo: filter.suspendedTo } : {}),
       },
-    }),
+    },
   });
 
-  const payload = (await res.json()) as IGraphQLResponse<{
-    getOrganisationMemberships: IGQLOrganisationMembershipListResponse;
-  }>;
+  const result = data.getOrganisationMemberships;
 
-  if (!res.ok) {
-    const msg =
-      payload.errors?.[0]?.message ||
-      'Failed to load organisation memberships.';
-    throw new Error(msg);
-  }
-
-  if (payload.errors?.length) {
-    throw new Error(payload.errors[0].message);
-  }
-
-  const result = payload.data?.getOrganisationMemberships;
   if (!result) {
     throw new Error('Empty memberships response from GraphQL server.');
   }
