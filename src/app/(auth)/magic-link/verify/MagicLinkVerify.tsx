@@ -23,6 +23,10 @@ import {
 import { proxyRouteEnum } from '@/lib/enums';
 import { usePostSigninRedirect } from '@/hooks/usePostSigninRedirect';
 import { authRefreshManager } from '@/lib/auth/refresh-manager';
+import {
+  emitMissingPermissionsModal,
+  isMissingPermissionsResponse,
+} from '@/components/auth/MissingPermissions/helpers';
 
 export default function MagicLinkVerify({
   authFlow,
@@ -134,6 +138,18 @@ export default function MagicLinkVerify({
 
         const data = (await res.json()) as ILoginResponse;
         if (!isMountedRef.current || controller.signal.aborted) return;
+
+        if (
+          res.status === 424 ||
+          isMissingPermissionsResponse(res.status, data?.message)
+        ) {
+          emitMissingPermissionsModal({
+            statusCode: 424,
+            message: data?.message,
+            source: 'signin',
+          });
+          return;
+        }
 
         if (!res.ok || !data.success) {
           throw new Error(data.message || 'Magic link verification failed.');

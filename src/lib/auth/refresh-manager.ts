@@ -4,16 +4,10 @@ import { setSession } from '@/store/slices/authSlice';
 import { disconnectNotificationsSocket } from '@/lib/socket/notifications-socket';
 import { ILoginSuccessData } from '@/app/(auth)/signin/types';
 import { proxyRouteEnum, unProtectedRouteEnum } from '../enums';
+import { SessionExpiredError } from './errors';
 
 const REFRESH_SKEW_MS = 60_000; // Refresh 60s before expiresAt
 const MAX_TIMEOUT_MS = 2_147_483_647; // Safe setTimeout upper bound (~24.8 days)
-
-export class SessionExpiredError extends Error {
-  constructor(message = 'Session expired. Please sign in again.') {
-    super(message);
-    this.name = 'SessionExpiredError';
-  }
-}
 
 interface IRefreshApiResponse {
   success?: boolean;

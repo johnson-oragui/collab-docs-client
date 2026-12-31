@@ -1,4 +1,5 @@
-import { authRefreshManager, SessionExpiredError } from './refresh-manager';
+import { SessionExpiredError } from './errors';
+import { authRefreshManager } from './refresh-manager';
 
 /**
  * To be used by all client fetch of protected components

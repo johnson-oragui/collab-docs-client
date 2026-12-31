@@ -20,6 +20,7 @@ export const unProtectedRouteEnum = {
   ForgotPassword: '/forgot-password',
   MagicLink: '/magic-link',
   MagicLinkVerify: '/magic-link-verify',
+  AcceptInvitation: '/accept-invitation',
 } as const;
 
 export const proxyRouteEnum = {
@@ -35,6 +36,9 @@ export const proxyRouteEnum = {
   Graphql: '/api/graphql',
   UserData: '/api/v1/users/me',
   Refresh: '/api/v1/auth/refresh',
+  OrganisationInvitation: '/api/v1/organisation-invitations',
+  RolePermission: '/api/v1/roles-permissions',
+  OrganisationMembership: '/api/v1/organisation-memberships',
 } as const;
 
 export const NotificationTypeEnum = {
@@ -53,4 +57,17 @@ export const OrganisationMembershipStatusEnum = {
   ACTIVE: 'ACTIVE',
   PENDING: 'PENDING',
   SUSPENDED: 'SUSPENDED',
+} as const;
+
+export const InvitationStatusEnum = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  REVOKED: 'REVOKED',
+  EXPIRED: 'EXPIRED',
+} as const;
+export const OrgRoleEnum = {
+  ORG_ADMIN: 'ORG_ADMIN',
+  ORG_SUB_ADMIN: 'ORG_SUB_ADMIN',
+  ORG_MEMBER: 'ORG_MEMBER',
+  SUPER_ADMIN: 'SUPER_ADMIN',
 } as const;

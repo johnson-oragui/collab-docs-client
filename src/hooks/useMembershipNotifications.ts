@@ -14,6 +14,10 @@ import { useAppSelector } from '@/store/hooks';
 import { fetchDraftNotifications } from '@/lib/graphql/draftNotifications';
 import { INotificationDraftItem } from '@/app/(protected)/dashboard/notifications/Notifications/types';
 import { authorizedFetch } from '@/lib/auth/authorized-fetch';
+import {
+  MissingPermissionsError,
+  SessionExpiredError,
+} from '@/lib/auth/errors';
 
 export function mapMembershipNotification(
   item: IGQLMembershipNotification,
@@ -105,10 +109,14 @@ export function useMembershipNotifications(
       if (
         controller.signal.aborted ||
         requestId !== draftRequestIdRef.current ||
-        (err instanceof DOMException && err.name === 'AbortError')
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        err instanceof SessionExpiredError ||
+        err instanceof MissingPermissionsError
       ) {
         return;
       }
+
+      setError(err instanceof Error ? err.message : 'Failed to load members.');
 
       const msg =
         err instanceof Error

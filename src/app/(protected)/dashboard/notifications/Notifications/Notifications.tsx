@@ -21,6 +21,7 @@ const NOTIFICATION_TYPES: TNotificationType[] =
   Object.values(NotificationTypeEnum);
 
 export default function Notifications() {
+  // TODO: prevent fetching of drafted notifications for non-privileged
   const { organisationRole, membershipId, user } = useAppSelector(
     (state) => state.auth,
   );

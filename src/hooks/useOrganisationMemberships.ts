@@ -6,6 +6,8 @@ import {
   IGetOrganisationMembershipsInput,
   IGQLOrganisationMembershipModel,
 } from '@/lib/graphql/memberships';
+import { SessionExpiredError } from '@/lib/graphql/client';
+import { MissingPermissionsError } from '@/lib/auth/errors';
 
 export function useOrganisationMemberships(
   filter: IGetOrganisationMembershipsInput = {},
@@ -29,6 +31,14 @@ export function useOrganisationMemberships(
   const requestIdRef = useRef(0);
 
   const isDebouncing = rawEmail !== debouncedEmail;
+
+  const filterId = filter.id;
+  const filterLimit = filter.limit ?? 50;
+  const filterPage = filter.page ?? 1;
+  const filterStatus = filter.status;
+  const filterSuspendedFrom = filter.suspendedFrom;
+  const filterSuspendedTill = filter.suspendedTill;
+  const filterSuspendedTo = filter.suspendedTo;
 
   // Debounce email changes.
   useEffect(() => {
@@ -57,7 +67,16 @@ export function useOrganisationMemberships(
 
       try {
         const result = await fetchOrganisationMemberships(
-          { ...filter, memberEmail: emailValue },
+          {
+            id: filterId,
+            limit: filterLimit,
+            page: filterPage,
+            status: filterStatus,
+            suspendedFrom: filterSuspendedFrom,
+            suspendedTill: filterSuspendedTill,
+            suspendedTo: filterSuspendedTo,
+            memberEmail: emailValue,
+          },
           controller.signal,
         );
 
@@ -70,7 +89,9 @@ export function useOrganisationMemberships(
         if (
           controller.signal.aborted ||
           requestId !== requestIdRef.current ||
-          (err instanceof DOMException && err.name === 'AbortError')
+          (err instanceof DOMException && err.name === 'AbortError') ||
+          err instanceof SessionExpiredError ||
+          err instanceof MissingPermissionsError
         ) {
           return;
         }
@@ -85,7 +106,16 @@ export function useOrganisationMemberships(
         }
       }
     },
-    [enabled, filter],
+    [
+      enabled,
+      filterId,
+      filterLimit,
+      filterPage,
+      filterStatus,
+      filterSuspendedFrom,
+      filterSuspendedTill,
+      filterSuspendedTo,
+    ],
   );
 
   // Fetch memberships whenever the debounced email or other filters change.

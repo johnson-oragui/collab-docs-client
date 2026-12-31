@@ -2,13 +2,15 @@
 
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import DashboardSidebar from '../DashboardSidebar/DashboardSidebar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { IUserDataResponse } from './types';
 import { setSession } from '@/store/slices/authSlice';
 import { proxyRouteEnum } from '@/lib/enums';
 import { TOrgRole } from '../DashboardSidebar/types';
 import { LoadingOverlay } from '@/components/LoadingOverlay/LoadingOverlay';
 import { authorizedFetch } from '@/lib/auth/authorized-fetch';
+import MissingPermissionsModal from '@/components/auth/MissingPermissions/MissingPermissionsModal';
+import { authRefreshManager } from '@/lib/auth/refresh-manager';
 
 export default function DashboardLayout({
   children,
@@ -19,6 +21,8 @@ export default function DashboardLayout({
   const { user, membershipId, organisationRole } = useAppSelector(
     (state) => state.auth,
   );
+
+  const [signoutUser, setSignoutUser] = useState(false);
 
   useEffect(() => {
     if (user && membershipId) return;
@@ -57,7 +61,19 @@ export default function DashboardLayout({
   }, [user, dispatch, membershipId]);
 
   return (
-    <DashboardSidebar role={organisationRole as TOrgRole}>
+    <DashboardSidebar
+      role={organisationRole as TOrgRole}
+      resetSetSignoutUser={() => setSignoutUser(false)}
+      signoutUser={signoutUser}
+    >
+      <MissingPermissionsModal
+        onRetry={() => {
+          authRefreshManager.refreshAccessToken({ reason: 'manual' });
+        }}
+        onSignOut={() => {
+          setSignoutUser(true);
+        }}
+      />
       <LoadingOverlay />
       {children}
     </DashboardSidebar>
