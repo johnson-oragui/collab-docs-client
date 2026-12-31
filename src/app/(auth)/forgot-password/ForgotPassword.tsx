@@ -13,6 +13,10 @@ import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { IForgotPasswordResponse } from './types';
 import { proxyRouteEnum, unProtectedRouteEnum } from '@/lib/enums';
+import {
+  emitMissingPermissionsModal,
+  isMissingPermissionsResponse,
+} from '@/components/auth/MissingPermissions/helpers';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -71,6 +75,17 @@ export default function ForgotPassword() {
       const data = (await res.json()) as IForgotPasswordResponse;
       if (!isMountedRef.current || controller.signal.aborted) return;
 
+      if (
+        res.status === 424 ||
+        isMissingPermissionsResponse(res.status, data?.message)
+      ) {
+        emitMissingPermissionsModal({
+          statusCode: 424,
+          message: data?.message,
+          source: 'signin',
+        });
+        return;
+      }
       if (res.status === 429) {
         const rateLimitMsg =
           data.message ||

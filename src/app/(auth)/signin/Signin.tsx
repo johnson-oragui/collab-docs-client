@@ -19,6 +19,10 @@ import { useAppDispatch } from '@/store/hooks';
 import { setSession } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
 import { authRefreshManager } from '@/lib/auth/refresh-manager';
+import {
+  emitMissingPermissionsModal,
+  isMissingPermissionsResponse,
+} from '@/components/auth/MissingPermissions/helpers';
 
 export default function Signin({ rawNext }: { rawNext?: string }) {
   const dispatch = useAppDispatch();
@@ -79,6 +83,18 @@ export default function Signin({ rawNext }: { rawNext?: string }) {
       });
 
       const data = (await res.json()) as ILoginResponse;
+
+      if (
+        res.status === 424 ||
+        isMissingPermissionsResponse(res.status, data?.message)
+      ) {
+        emitMissingPermissionsModal({
+          statusCode: 424,
+          message: data?.message,
+          source: 'signin',
+        });
+        return;
+      }
 
       if (!res.ok || !data.success || !data.data) {
         throw new Error(data.message || 'Invalid email or password.');

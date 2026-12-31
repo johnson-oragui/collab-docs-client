@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Building2,
@@ -36,6 +36,8 @@ export default function DashboardSidebar({
   role = 'ORG_MEMBER',
   seatUsage = { used: 12, limit: 25 },
   onInviteMember,
+  resetSetSignoutUser,
+  signoutUser,
 }: IDashboardSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -163,7 +165,7 @@ export default function DashboardSidebar({
     'U'
   ).toUpperCase();
 
-  const handleLogout = async () => {
+  const handleLogout = useCallback(async () => {
     if (isLoggingOut) return;
 
     if (logoutAbortRef.current && !logoutAbortRef.current.signal.aborted) {
@@ -221,8 +223,14 @@ export default function DashboardSidebar({
         logoutAbortRef.current = null;
       }
       setIsLoggingOut(false);
+      resetSetSignoutUser?.();
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!signoutUser) return;
+    handleLogout();
+  }, [signoutUser]);
 
   return (
     <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex">
