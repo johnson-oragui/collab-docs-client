@@ -229,8 +229,9 @@ export default function DashboardSidebar({
 
   useEffect(() => {
     if (!signoutUser) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     handleLogout();
-  }, [signoutUser]);
+  }, [signoutUser, handleLogout]);
 
   return (
     <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex">
