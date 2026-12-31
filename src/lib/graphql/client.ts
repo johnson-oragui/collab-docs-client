@@ -1,9 +1,11 @@
+import {
+  emitMissingPermissionsModal,
+  isMissingPermissionsResponse,
+} from '@/components/auth/MissingPermissions/helpers';
 import { proxyRouteEnum } from '../enums';
 import { authorizedFetch } from '@/lib/auth/authorized-fetch';
-import {
-  authRefreshManager,
-  SessionExpiredError,
-} from '@/lib/auth/refresh-manager';
+import { authRefreshManager } from '@/lib/auth/refresh-manager';
+import { MissingPermissionsError, SessionExpiredError } from '../auth/errors';
 
 export interface IGraphQLErrorExtensions {
   code?: string;
@@ -33,14 +35,34 @@ export interface IGraphQLRequestOptions<TVariables> {
   fallbackErrorMessage?: string;
 }
 
+function getGraphQLErrorStatus(err: IGraphQLErrorItem): number | undefined {
+  const ext = err.extensions;
+  return ext?.status ?? ext?.statusCode ?? ext?.originalError?.statusCode;
+}
+
+function findMissingPermissionsError(
+  errors?: IGraphQLErrorItem[],
+): IGraphQLErrorItem | undefined {
+  if (!errors?.length) return undefined;
+
+  return errors.find((err) => {
+    const status = getGraphQLErrorStatus(err);
+    const code = err.extensions?.code?.toUpperCase();
+    return (
+      status === 424 ||
+      code === 'FAILED_DEPENDENCY' ||
+      isMissingPermissionsResponse(status, err.message)
+    );
+  });
+}
+
 function isGraphQLUnauthenticated(errors?: IGraphQLErrorItem[]): boolean {
   if (!errors?.length) return false;
 
   return errors.some((err) => {
     const ext = err.extensions;
     const code = ext?.code?.toUpperCase();
-    const status =
-      ext?.status ?? ext?.statusCode ?? ext?.originalError?.statusCode;
+    const status = getGraphQLErrorStatus(err);
 
     if (
       code === 'UNAUTHENTICATED' ||
@@ -93,6 +115,26 @@ export async function graphqlRequest<
   });
 
   const payload = await parseGraphQLPayload<TData>(res);
+
+  // HTTP 424 missing-permissions handling (no 401 refresh/logout)
+  const gql424 = findMissingPermissionsError(payload.errors);
+  if (
+    res.status === 424 ||
+    gql424 ||
+    isMissingPermissionsResponse(res.status, payload.errors?.[0]?.message)
+  ) {
+    const message =
+      gql424?.message ||
+      payload.errors?.[0]?.message ||
+      'Account lacks active Permission(s). Contact your Organization Admin!';
+
+    emitMissingPermissionsModal({
+      statusCode: 424,
+      message,
+      source: `graphql:${operationName}`,
+    });
+    throw new MissingPermissionsError(message);
+  }
 
   // Handle HTTP 200 GraphQL responses that carry an UNAUTHENTICATED extension
   if (!hasRetriedGraphQLAuth && isGraphQLUnauthenticated(payload.errors)) {
